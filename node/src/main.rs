@@ -101,7 +101,7 @@ async fn main() {
             }
         }
     });
-    let api = api::Api { shared, tx: tx.clone(), db: a.data.join("chain.sqlite"), explorer: a.explorer.clone() };
+    let api = api::Api { shared, tx: tx.clone(), db: a.data.join("chain.sqlite"), explorer: a.explorer.clone(), genesis: Arc::new(gb.clone()) };
     let listener = tokio::net::TcpListener::bind(&a.http).await.expect("bind http");
     tokio::spawn(async move { axum::serve(listener, api::router(api)).await.unwrap() });
 

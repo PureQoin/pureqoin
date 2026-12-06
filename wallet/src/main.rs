@@ -594,7 +594,7 @@ fn txcmd(c: &Client, dir: &Path, t: TxCmd) {
             let chain = c.chain();
             let to = parse_recipient(&to, &chain);
             let (nonce, pv, h) = c.next_nonce(&from);
-            let a = c.account(&from).unwrap();
+            let a = c.account(&from).unwrap_or_else(|| die("unknown sender"));
             let u = Tx::unsigned(Kind::Pay, &from, nonce, h + 200, pv, vec![Value::s(&to), Value::u(parse_amount(&amount))]);
             // Unsigned request: [chain, U, sender_policy_snapshot]. Online device, no secrets.
             let req = Value::l(vec![Value::s(&chain), u, client::jv(&a["account"])]);

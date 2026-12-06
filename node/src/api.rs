@@ -22,6 +22,7 @@ pub struct Api {
     pub tx: mpsc::Sender<Ev>,
     pub db: PathBuf,
     pub explorer: Option<PathBuf>,
+    pub genesis: Arc<Vec<u8>>,
 }
 
 /// Canonical Value -> JSON (arrays of strings are valid JSON as-is).
@@ -51,6 +52,7 @@ pub fn router(api: Api) -> Router {
         .route("/v1/channels/{id}", get(channel))
         .route("/v1/tx", post(submit))
         .route("/v1/openapi.json", get(openapi))
+        .route("/v1/genesis", get(genesis))
         .route("/", get(explorer_index))
         .route("/{*path}", get(explorer_file))
         .with_state(api)
@@ -258,6 +260,11 @@ async fn submit(AxState(api): AxState<Api>, body: Bytes) -> Response {
     }
 }
 
+/// The public genesis manifest bytes (trusted out-of-band; for convenience).
+async fn genesis(AxState(api): AxState<Api>) -> Response {
+    ([(header::CONTENT_TYPE, "application/json")], api.genesis.to_vec()).into_response()
+}
+
 async fn openapi() -> Response {
     ok(json!({
         "openapi": "3.0.3",
@@ -271,6 +278,7 @@ async fn openapi() -> Response {
             "/v1/tx/{id}": {"get": {"summary": "pending | finalized (+B,QC) | unknown"}},
             "/v1/jobs": {"get": {"summary": "open jobs"}},
             "/v1/channels/{id}": {"get": {"summary": "open channel record"}},
+            "/v1/genesis": {"get": {"summary": "genesis manifest bytes E(genesis)+newline (public; verify against your out-of-band copy)"}},
             "/v1/tx": {"post": {"summary": "canonical T bytes; 202 admitted (NOT finalized), 400 invalid, 409 duplicate/stale, 429 backpressure"}}
         }
     }))

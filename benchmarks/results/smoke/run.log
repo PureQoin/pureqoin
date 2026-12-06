@@ -1,0 +1,83 @@
+
+[11:15:33] == setting up 4-validator network
+
+[11:15:42] bonding 1 PQN on all 4 validators (equal weights)
+
+[11:15:50] waiting for epoch boundary 20
+
+[11:16:52] active set now: 4 stake
+
+[11:16:54] == v4-rtt0-loss0: starting nodes
+
+[11:17:02] creating 200 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
+registering 200 accounts (<=16 per block)...
+funding round 1/6 done (4 payments)
+funding round 2/6 done (8 payments)
+funding round 3/6 done (16 payments)
+funding round 4/6 done (32 payments)
+funding round 5/6 done (64 payments)
+funding round 6/6 done (76 payments)
+{"accounts":200,"file":"/Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4/accounts.secret"}
+
+[11:18:37] -- v4-rtt0-loss0 rate 10 TPS for 60 s
+
+[11:18:37] run failed (kept): v4-rtt0-loss0 rate 10
+
+[11:18:47] -- L2 8 channels x 200 updates
+
+[11:18:47] L2 run failed: 8
+
+[11:18:50] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/smoke
+
+[11:18:56] == v4-rtt0-loss0: starting nodes
+
+[11:19:04] -- v4-rtt0-loss0 rate 10 TPS for 60 s
+L1 load: rate 10/s for 60s over 200 senders, 4 nodes, seed 4010
+   finalized TPS 9.06  p95 5596 ms  admitted 600/600  stable=False
+
+[11:20:19] -- L2 8 channels x 200 updates
+channels: 8 pairs x 200 off-chain updates, deposit 1000000
+registering 16 accounts (<=16 per block)...
+funding round 1/3 done (4 payments)
+funding round 2/3 done (8 payments)
+funding round 3/3 done (4 payments)
+8 channels open (L1 finalized in 3.724121125s)
+L2: 1600 conditional updates in 16.50s = 96.9 updates/s aggregate; ack p50 78.0ms p95 114.6ms
+
+[11:21:07] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/smoke
+
+[11:21:42] == v4-rtt0-loss0: starting nodes
+
+[11:21:50] -- v4-rtt0-loss0 rate 10 TPS for 60 s
+L1 load: rate 10/s for 60s over 200 senders, 4 nodes, seed 4010
+   finalized TPS 9.23  p95 5081 ms  admitted 600/600  stable=False
+
+[11:22:55] -- v4-rtt0-loss0 rate 50 TPS for 60 s
+L1 load: rate 50/s for 60s over 200 senders, 4 nodes, seed 4050
+   finalized TPS 35.85  p95 19108 ms  admitted 2999/3000  stable=False
+
+[11:24:34] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/smoke
+
+[11:25:27] == v4-rtt0-loss0: starting nodes
+
+[11:25:35] creating 800 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
+registering 800 accounts (<=16 per block)...
+funding round 1/8 done (4 payments)
+funding round 2/8 done (8 payments)
+funding round 3/8 done (16 payments)
+funding round 4/8 done (32 payments)
+funding round 5/8 done (64 payments)
+funding round 6/8 done (128 payments)
+funding round 7/8 done (256 payments)
+funding round 8/8 done (292 payments)
+{"accounts":800,"file":"/Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4/accounts.secret"}
+
+[11:29:38] -- v4-rtt0-loss0 rate 10 TPS for 60 s
+L1 load: rate 10/s for 60s over 800 senders, 4 nodes, seed 4010
+   finalized TPS 9.14  p95 4933 ms  admitted 600/600  stable=False
+
+[11:30:43] -- v4-rtt0-loss0 rate 50 TPS for 60 s
+L1 load: rate 50/s for 60s over 800 senders, 4 nodes, seed 4050
+   finalized TPS 44.71  p95 6767 ms  admitted 3000/3000  stable=False
+
+[11:32:01] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/smoke

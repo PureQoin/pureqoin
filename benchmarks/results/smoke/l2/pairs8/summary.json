@@ -1,0 +1,27 @@
+{
+  "ack_latency_ms": {
+    "p50": 77.957917,
+    "p95": 114.56841600000001,
+    "p99": 135.42575000000002
+  },
+  "aggregate_updates_per_s": 96.94896213087297,
+  "conditional_updates": 1600,
+  "deposit": 1000000,
+  "hardware": {
+    "cpu": "Apple M4 Max",
+    "energy": "UNMEASURED: no wall meter; see benchmarks/ENERGY.md model",
+    "mem_bytes": "38654705664",
+    "ncpu": "14",
+    "node_count_physical": 1,
+    "note": "all validator processes on ONE physical machine (virtual nodes, not independent operators)",
+    "openssl": "OpenSSL 3.6.4 25 Aug 2026",
+    "os": "Darwin 25.5.0 arm64",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "kind": "L2 bilateral channel updates (CONDITIONAL, not globally final)",
+  "label": "L2 pairs 8",
+  "pairs": 8,
+  "transport": "local TCP between party threads on one host (same model/signature costs: every update = 2 SLH-DSA-SHA2-256f signatures + 2 verifications)",
+  "updates_per_pair": 200,
+  "wall_s": 16.503528917
+}

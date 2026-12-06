@@ -440,6 +440,11 @@ fn cache_key(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8]) -> [u8; 32] {
 }
 
 pub fn verify_cached(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
+    // Large messages (proposals) are verified once; hashing them for a cache
+    // key would cost more than it saves.
+    if msg.len() > 65_536 {
+        return verify_raw(suite, pk, msg, sig);
+    }
     let k = cache_key(suite, pk, msg, sig);
     if CACHE.lock().unwrap().as_ref().is_some_and(|c| c.contains(&k)) {
         return true;

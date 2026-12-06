@@ -64,9 +64,11 @@ impl Client {
     /// (next nonce, policy_version, finalized height)
     pub fn next_nonce(&self, id: &str) -> (u64, u64, u64) {
         let a = self.account(id).unwrap_or_else(|| die("sender account not registered/finalized"));
-        let n: u64 = a["nonce"].as_str().unwrap().parse().unwrap();
-        let pv: u64 = a["policy_version"].as_str().unwrap().parse().unwrap();
-        (n + 1, pv, a["height"].as_u64().unwrap())
+        // Use the canonical account array (INTEROP) so this works against any client:
+        // [id, liquid, bond, nonce, policy_version, policy, exit_height].
+        let acct = tvk::state::Account::parse(&jv(&a["account"])).unwrap_or_else(|e| die(format!("bad account object: {e}")));
+        let h = a["height"].as_u64().unwrap_or_else(|| self.status()["height"].as_u64().unwrap());
+        (acct.nonce + 1, acct.policy_version, h)
     }
 
     pub fn post_tx(&self, t: &Value) -> (u16, J) {

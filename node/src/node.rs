@@ -102,6 +102,9 @@ impl tvk::consensus::Oracle for Oracle<'_> {
     }
 }
 
+/// How early the round-0 leader starts building/signing before the pacing mark.
+const PROPOSER_LEAD_MS: u64 = 600;
+
 pub fn log(m: &str) {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
     eprintln!("[{}.{:03}] {m}", t.as_secs(), t.subsec_millis());
@@ -382,7 +385,15 @@ impl Node {
 
     /// Buffer a message for a height we have not started yet (bounded, deduped).
     fn buffer(&mut self, p: PeerId, kind: &str, payload: Value) {
-        let id = Self::content_id(kind, &payload);
+        let id = if kind == "proposal" {
+            // (h, r, leader, witness prefix) identifies a signed proposal cheaply.
+            let f = payload.as_list().map(|f| f.to_vec()).unwrap_or_default();
+            let hr = f.first().and_then(|pv| pv.as_list().ok().map(|x| format!("{:?}{:?}", x.first(), x.get(1)))).unwrap_or_default();
+            let w = f.get(2).map(|w| codec::encode(w)[..64.min(codec::encode(w).len())].to_vec()).unwrap_or_default();
+            format!("P{hr}{:?}{}", f.get(1), hex::encode(w))
+        } else {
+            Self::content_id(kind, &payload)
+        };
         if self.future.len() < 1024 && self.future_ids.insert(id) {
             self.future.push_back((p, kind.to_string(), payload));
         }
@@ -445,6 +456,12 @@ impl Node {
                 }
             }
             Ev::SignedProposal { h, r, wire, prop } => {
+                // Hold a fresh round-0 proposal until 2 s after the local commit.
+                let hold = Duration::from_millis(self.cfg.pacing_ms).saturating_sub(self.last_commit.elapsed());
+                if h == self.h() && r == 0 && !hold.is_zero() {
+                    self.schedule(hold, Ev::SignedProposal { h, r, wire, prop });
+                    return;
+                }
                 if h == self.h() {
                     self.wire_props.insert(r, wire.clone());
                     self.seen("proposal", &wire);
@@ -469,6 +486,15 @@ impl Node {
         // Ask peers for their tip; rebroadcast our current votes if stalled.
         self.net.broadcast("get_tip", Value::empty(), None);
         if self.last_progress.elapsed() > Duration::from_secs(3) && self.started {
+            // Stalled: re-gossip every vote we hold for the current and previous
+            // round (not only our own) plus current proposals, so a message that
+            // reached only some honest nodes eventually reaches all of them
+            // (Tendermint's gossip assumption; finding from the Go client team).
+            let r = self.engine.round;
+            let msgs: Vec<Value> = self.wire_votes.iter().filter(|((vr, _, _), _)| *vr + 1 >= r).map(|(_, w)| w.clone()).collect();
+            for w in msgs {
+                self.net.broadcast("vote", w, None);
+            }
             self.resend_own(None);
         }
     }
@@ -658,9 +684,6 @@ impl Node {
     }
 
     fn on_proposal(&mut self, p: PeerId, payload: Value) {
-        if self.is_seen("proposal", &payload) {
-            return;
-        }
         let parsed = (|| -> Option<(u64, u64, Option<u64>, Value, Vec<Value>, String, Value)> {
             let f = payload.tuple(3).ok()?;
             let pv = f[0].tuple(5).ok()?;
@@ -678,7 +701,11 @@ impl Node {
             self.buffer(p, "proposal", payload);
             return;
         }
-        self.seen("proposal", &payload);
+        // Dedup by (round) for the current height: the first authenticated
+        // proposal per round wins (a second one is ignored by the engine anyway).
+        if h == self.h() && self.wire_props.contains_key(&r) {
+            return;
+        }
         if h != self.h() || r > self.engine.round + MAX_FUTURE_ROUNDS || leader != self.engine.proposer(r) {
             return;
         }
@@ -713,14 +740,11 @@ impl Node {
 
     /// `commit` / `block` [B,QC]: verify full QC and transition; finalize.
     fn on_commit_msg(&mut self, p: PeerId, kind: &str, payload: Value) {
-        if kind == "commit" && self.seen("commit", &payload) {
-            return;
-        }
         let Ok(f) = payload.tuple(2) else { return };
         let Ok(hf) = f[0].tuple(2).and_then(|b| b[0].tuple(9)) else { return };
         let Ok(bh) = hf[1].as_u64() else { return };
         if bh <= self.st.height {
-            return;
+            return; // already final here: no need to hash/verify
         }
         if bh > self.h() {
             self.request_next(p);
@@ -920,7 +944,6 @@ impl Node {
         // Durable before anything is announced.
         self.store.commit_block(h, &id, &b.value, &qc, &st.to_value(), &root, &txids).expect("db: commit failed");
         let commit_msg = Value::l(vec![b.value.clone(), qc]);
-        self.seen("commit", &commit_msg);
         self.net.broadcast("commit", commit_msg, None);
         let dt = self.last_commit.elapsed().as_millis();
         self.last_commit = Instant::now();
@@ -943,7 +966,12 @@ impl Node {
         }
         self.submit_evidence();
         // E-07 pacing: enter round 0 of the next height 2 s after local commit.
-        self.schedule(Duration::from_millis(self.cfg.pacing_ms), Ev::StartHeight(h + 1));
+        // The round-0 leader starts ~600 ms earlier so it can build and sign
+        // during the gap; the proposal itself is still released no earlier
+        // than 2 s after commit (see SignedProposal).
+        let leader = self.me.as_ref().is_some_and(|m| self.engine.proposer(0) == m.id);
+        let lead = if leader { PROPOSER_LEAD_MS.min(self.cfg.pacing_ms) } else { 0 };
+        self.schedule(Duration::from_millis(self.cfg.pacing_ms - lead), Ev::StartHeight(h + 1));
         // Drop buffered messages that are now stale.
         let next = h + 1;
         self.future.retain(|(_, k, v)| msg_height(k, v).is_none_or(|x| x >= next));

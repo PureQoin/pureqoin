@@ -62,6 +62,7 @@ HTTP bind address.
 `GET /v1/status` → `{"chain","height","mode","root","supply","validators":[...],"peer_count","block_id"}`;
 `GET /v1/account/{id}`, `/v1/block/{height}` (`{"height","block_id","block":<canonical B>,"qc":<canonical QC>}`),
 `/v1/tx/{txid}` (`{"status":"pending|finalized|unknown",...}`), `/v1/jobs`, `/v1/channels/{id}`,
-`/v1/state/{height}` (historical state, canonical). `POST /v1/tx` body = canonical `T` bytes:
+`/v1/state/{height}` (historical state, canonical), `/v1/genesis` (the genesis manifest bytes; convenience only —
+clients must still pin the genesis obtained out-of-band). `POST /v1/tx` body = canonical `T` bytes:
 202 admitted (not finalized), 400 invalid, 409 duplicate/stale, 429 backpressure.
 Canonical objects inside JSON wrappers are given as the JSON array itself (it is valid JSON).

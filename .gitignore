@@ -10,3 +10,7 @@ wallet-*/
 __pycache__/
 /devnet-faults/
 /evidence/latest/
+# all generated networks (contain validator/wallet SECRET keys)
+/devnet*/
+*secret*
+!**/*.rs
