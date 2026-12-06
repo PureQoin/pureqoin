@@ -132,6 +132,7 @@ pub struct Node {
     sync_req: HashMap<PeerId, (u64, Instant)>,
     peer_tips: HashMap<PeerId, u64>,
     evidence_sent: HashSet<String>,
+    pending_evidence: Vec<(Value, Value, u64)>,
     shared: Arc<RwLock<Shared>>,
     tx: mpsc::Sender<Ev>,
     last_commit: Instant,
@@ -276,6 +277,7 @@ impl Node {
             sync_req: HashMap::new(),
             peer_tips: HashMap::new(),
             evidence_sent: HashSet::new(),
+            pending_evidence: Vec::new(),
             shared,
             tx,
             last_commit: Instant::now(),
@@ -451,12 +453,8 @@ impl Node {
                 }
             }
             Ev::SignedTx(t) => {
-                if let Ok(tx) = Tx::parse(&t, &self.chain) {
-                    let h = self.h();
-                    if self.mempool.admit(tx, &self.st, h, &self.chain, &self.hist).is_ok() {
-                        self.net.broadcast("tx", t, None);
-                    }
-                }
+                let (code, m) = self.submit_tx(t, None);
+                log(&format!("own tx: {code} {m}"));
             }
             Ev::Api(ApiReq::SubmitTx(t, reply)) => {
                 let r = self.submit_tx(t, None);
@@ -626,23 +624,37 @@ impl Node {
         std::fs::create_dir_all(&dir).ok();
         let ev = Value::l(vec![a.clone(), b.clone()]);
         let _ = std::fs::write(dir.join(format!("equivocation-{}-{}-{}-{}.tvk", &v.validator[..16], v.height, v.round, v.phase())), codec::encode(&ev));
-        // A validator with fee funds submits the evidence transaction itself.
+        // A validator with fee funds submits the evidence transaction itself,
+        // once the offending height is finalized (evidence requires h_old < h).
+        if self.me.is_none() || !self.evidence_sent.insert(oid) || self.me.as_ref().unwrap().id == v.validator {
+            return;
+        }
+        self.pending_evidence.push((a, b, v.height));
+        self.submit_evidence();
+    }
+
+    fn submit_evidence(&mut self) {
         let Some(me) = self.me.clone() else { return };
-        if !self.evidence_sent.insert(oid) || me.id == v.validator {
-            return;
-        }
-        let Some(acct) = self.st.accounts.get(&me.id).cloned() else { return };
-        if acct.liquid < ledger::FEE {
-            return;
-        }
-        let u = Tx::unsigned(ledger::Kind::Evidence, &me.id, acct.nonce + 1, self.h() + 50, acct.policy_version, vec![a, b]);
-        let chain = self.chain.clone();
-        let tx = self.tx.clone();
-        tokio::task::spawn_blocking(move || {
-            if let Ok(t) = ledger::sign_tx(&me.keys, &chain, u, Value::empty()) {
-                let _ = tx.blocking_send(Ev::SignedTx(t));
+        let next = self.h();
+        let ready: Vec<(Value, Value, u64)> = self.pending_evidence.iter().filter(|e| e.2 < next).cloned().collect();
+        self.pending_evidence.retain(|e| e.2 >= next);
+        for (a, b, hold) in ready {
+            let Some(acct) = self.st.accounts.get(&me.id).cloned() else { return };
+            if acct.liquid < ledger::FEE {
+                log("cannot submit evidence: no fee funds");
+                continue;
             }
-        });
+            log(&format!("submitting evidence tx for offence at h={hold}"));
+            let u = Tx::unsigned(ledger::Kind::Evidence, &me.id, acct.nonce + 1, next + 50, acct.policy_version, vec![a, b]);
+            let chain = self.chain.clone();
+            let tx = self.tx.clone();
+            let me2 = me.clone();
+            tokio::task::spawn_blocking(move || {
+                if let Ok(t) = ledger::sign_tx(&me2.keys, &chain, u, Value::empty()) {
+                    let _ = tx.blocking_send(Ev::SignedTx(t));
+                }
+            });
+        }
     }
 
     fn on_proposal(&mut self, p: PeerId, payload: Value) {
@@ -929,6 +941,7 @@ impl Node {
             let mut s = self.shared.write().unwrap();
             s.last_commit_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
         }
+        self.submit_evidence();
         // E-07 pacing: enter round 0 of the next height 2 s after local commit.
         self.schedule(Duration::from_millis(self.cfg.pacing_ms), Ev::StartHeight(h + 1));
         // Drop buffered messages that are now stale.

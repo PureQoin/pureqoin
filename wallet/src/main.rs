@@ -115,6 +115,26 @@ enum Cmd {
     },
     /// Replay and verify an exported chain from genesis (QCs, roots, supply).
     Verify { dir: PathBuf },
+    /// Print a payment-request URI and render it as a QR code in the terminal.
+    Invoice {
+        #[arg(long)]
+        amount: String,
+    },
+    /// Localhost-only signing helper for the browser explorer. Every request is
+    /// shown here and needs an explicit "y" before the wallet signs.
+    SignHelper {
+        #[arg(long, default_value = "127.0.0.1:27700")]
+        listen: String,
+    },
+    /// TEST TOOL: sign two CONFLICTING prevotes for (height, round) with this
+    /// (validator) wallet, printing them as canonical lines. Used by the fault
+    /// suite to demonstrate equivocation detection and slashing evidence.
+    DebugEquivocate {
+        #[arg(long)]
+        height: u64,
+        #[arg(long, default_value_t = 0)]
+        round: u64,
+    },
     /// Wait until the chain reaches a height.
     WaitHeight {
         height: u64,
@@ -360,6 +380,27 @@ fn main() {
         Cmd::Verify { dir } => {
             let ok = verify::verify_export(&dir);
             std::process::exit(if ok { 0 } else { 1 });
+        }
+        Cmd::Invoice { amount } => {
+            let w = load_wallet(&cli.wallet);
+            let chain = c.chain();
+            let uri = format!("{}?amount={}", state::address(&chain, &w.id), parse_amount(&amount));
+            let code = qrcode::QrCode::new(uri.as_bytes()).unwrap_or_else(|e| die(e));
+            println!("{}", code.render::<qrcode::render::unicode::Dense1x2>().quiet_zone(true).build());
+            println!("{uri}\n(amount in atoms; payer must verify chain and checksum; invoice is a request, not a payment)");
+        }
+        Cmd::SignHelper { listen } => sign_helper(&c, &cli.wallet, &listen),
+        Cmd::DebugEquivocate { height, round } => {
+            let w = load_wallet(&cli.wallet);
+            let chain = c.chain();
+            for t in ["a".repeat(256), "nil".to_string()] {
+                let target = if t == "nil" { None } else { Some(t.as_str()) };
+                let obj = ledger::Vote::sign_obj(height, round, false, target, &w.id);
+                let wit = w.keys.sign("vote", &chain, &obj).unwrap_or_else(|e| die(e));
+                let mut f = obj.as_list().unwrap().to_vec();
+                f.push(wit);
+                println!("{}", String::from_utf8(codec::encode(&Value::l(f))).unwrap());
+            }
         }
         Cmd::WaitHeight { height, timeout_s } => {
             let t0 = std::time::Instant::now();
@@ -616,5 +657,80 @@ fn txcmd(c: &Client, dir: &Path, t: TxCmd) {
             c.submit_and_report(&t, wait);
         }
         TxCmd::Status { txid } => println!("{}", serde_json::to_string_pretty(&c.get(&format!("/v1/tx/{txid}")).unwrap()).unwrap()),
+    }
+}
+
+/// Minimal localhost HTTP helper: POST /sign {"to","amount"} from the explorer.
+fn sign_helper(c: &Client, dir: &Path, listen: &str) {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let w = load_wallet(dir);
+    if !(listen.starts_with("127.0.0.1:") || listen.starts_with("localhost:")) {
+        die::<()>("sign-helper only binds to localhost");
+    }
+    let l = std::net::TcpListener::bind(listen).unwrap_or_else(|e| die(e));
+    eprintln!("signing helper for {} on http://{listen} — Ctrl-C to stop", &w.id[..16]);
+    for s in l.incoming().flatten() {
+        let mut rd = BufReader::new(s.try_clone().unwrap());
+        let mut line = String::new();
+        if rd.read_line(&mut line).is_err() {
+            continue;
+        }
+        let (mut len, mut origin) = (0usize, String::new());
+        loop {
+            let mut h = String::new();
+            if rd.read_line(&mut h).is_err() || h == "\r\n" || h.is_empty() {
+                break;
+            }
+            let hl = h.to_ascii_lowercase();
+            if let Some(v) = hl.strip_prefix("content-length:") {
+                len = v.trim().parse().unwrap_or(0).min(4096);
+            }
+            if let Some(v) = h.strip_prefix("Origin:").or_else(|| h.strip_prefix("origin:")) {
+                origin = v.trim().to_string();
+            }
+        }
+        let local_origin = origin.is_empty() || origin.starts_with("http://127.0.0.1:") || origin.starts_with("http://localhost:");
+        let mut out = s;
+        let cors = if local_origin && !origin.is_empty() { format!("Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Headers: content-type\r\nAccess-Control-Allow-Methods: POST\r\n") } else { String::new() };
+        let reply = |out: &mut std::net::TcpStream, code: &str, body: serde_json::Value| {
+            let b = body.to_string();
+            let _ = write!(out, "HTTP/1.1 {code}\r\nContent-Type: application/json\r\n{cors}Content-Length: {}\r\nConnection: close\r\n\r\n{b}", b.len());
+        };
+        if line.starts_with("OPTIONS") {
+            reply(&mut out, "204 No Content", serde_json::json!({}));
+            continue;
+        }
+        if !line.starts_with("POST /sign") || !local_origin {
+            reply(&mut out, "403 Forbidden", serde_json::json!({"error": "only POST /sign from a localhost page"}));
+            continue;
+        }
+        let mut body = vec![0u8; len];
+        let _ = rd.read_exact(&mut body);
+        let req: J = serde_json::from_slice(&body).unwrap_or(J::Null);
+        let (to, amount) = (req["to"].as_str().unwrap_or(""), req["amount"].as_str().unwrap_or(""));
+        let chain = c.chain();
+        let to_id = if to.starts_with("tvkt:") { state::parse_address(to, &chain) } else { codec::check_hex(to, Some(32)).map(|_| to.to_string()).map_err(|e| e.to_string()) };
+        let Ok(to_id) = to_id else {
+            reply(&mut out, "400 Bad Request", serde_json::json!({"error": "bad recipient (wrong chain or checksum?)"}));
+            continue;
+        };
+        let atoms = match codec::parse_u64(amount).ok().or_else(|| amount.strip_suffix("PQN").map(|_| parse_amount(amount))) {
+            Some(a) if a > 0 => a,
+            _ => {
+                reply(&mut out, "400 Bad Request", serde_json::json!({"error": "bad amount"}));
+                continue;
+            }
+        };
+        eprintln!("\n=== SIGN REQUEST from {origin} ===\nchain  {}..\nto     {}\namount {}\nfee    0.00001000 PQN\nsign and submit? [y/N] ", &chain[..24], state::address(&chain, &to_id), state::fmt_pqn(atoms));
+        let mut ans = String::new();
+        std::io::stdin().read_line(&mut ans).ok();
+        if !ans.trim().eq_ignore_ascii_case("y") {
+            reply(&mut out, "403 Forbidden", serde_json::json!({"error": "declined by wallet owner"}));
+            continue;
+        }
+        let t = build_signed(c, &w, Kind::Pay, vec![Value::s(&to_id), Value::u(atoms)], Value::empty());
+        let (code, j) = c.post_tx(&t);
+        let txid = ledger::txid(&chain, &t.as_list().unwrap()[0]);
+        reply(&mut out, "200 OK", serde_json::json!({"status": if code == 202 { "PENDING" } else { "REJECTED" }, "txid": txid, "node": j}));
     }
 }

@@ -15,7 +15,7 @@ start_one() {
   local keyarg=""; [ -d "$d/key" ] && keyarg="--key $d/key"
   nohup "$NODE" --genesis "$DEVNET/genesis.json" --listen "127.0.0.1:$((P2P_BASE + i))" \
     --http "127.0.0.1:$((HTTP_BASE + i))" --data "$d/data" $keyarg $(peers_for "$i" "${NVAL:-4}") \
-    --explorer "$ROOT/explorer" $extra ${NODE_ARGS:-} >>"$d/node.log" 2>&1 &
+    --explorer "$ROOT/explorer" $extra ${NODE_ARGS:-} >>"$d/node.log" 2>&1 & disown $! 2>/dev/null || true
   echo $! >"$d/pid"
   echo "v$i pid $(cat "$d/pid") p2p $((P2P_BASE + i)) http $((HTTP_BASE + i))"
 }

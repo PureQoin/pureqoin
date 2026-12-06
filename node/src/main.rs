@@ -42,6 +42,12 @@ struct Args {
     /// Do not relay gossip (full-mesh benchmark topologies).
     #[arg(long)]
     no_relay: bool,
+    /// BENCHMARK ONLY: emulated round-trip time added to every link (ms).
+    #[arg(long, default_value_t = 0)]
+    emulate_rtt_ms: u64,
+    /// BENCHMARK ONLY: emulated packet-loss percentage (as TCP retransmit stalls).
+    #[arg(long, default_value_t = 0.0)]
+    emulate_loss_pct: f64,
 }
 
 #[tokio::main]
@@ -62,7 +68,12 @@ async fn main() {
     node::log(&format!("PureQoin TVK/1 node; OpenSSL {}; chain {}..; label {}", tvk::crypto::openssl_version(), &g.chain[..16], g.label));
     let (tx, mut rx) = mpsc::channel::<node::Ev>(8192);
     let (ntx, mut nrx) = mpsc::channel(4096);
-    let net = p2p::Net::new(g.chain.clone(), ntx);
+    let mut net = p2p::Net::new(g.chain.clone(), ntx);
+    net.emu_one_way = std::time::Duration::from_millis(a.emulate_rtt_ms / 2);
+    net.emu_loss = a.emulate_loss_pct / 100.0;
+    if a.emulate_rtt_ms > 0 || a.emulate_loss_pct > 0.0 {
+        node::log(&format!("WAN EMULATION (application layer): rtt {} ms, loss {}%", a.emulate_rtt_ms, a.emulate_loss_pct));
+    }
     let store = store::Store::open(&a.data).expect("open store");
     let shared = Arc::new(RwLock::new(node::Shared::default()));
     let cfg = node::Config { data: a.data.clone(), pacing_ms: a.pacing_ms, relay: !a.no_relay };

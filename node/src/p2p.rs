@@ -35,6 +35,10 @@ pub struct Net {
     pub bytes_in: Arc<AtomicU64>,
     pub bytes_out: Arc<AtomicU64>,
     events: mpsc::Sender<NetEvent>,
+    /// Application-layer WAN emulation (benchmarks only; labeled as such):
+    /// one-way delay per frame and TCP-retransmission stalls for "lost" frames.
+    pub emu_one_way: Duration,
+    pub emu_loss: f64,
 }
 
 pub fn encode_frame(chain: &str, kind: &str, payload: Value) -> Arc<Vec<u8>> {
@@ -57,6 +61,8 @@ impl Net {
             bytes_in: Arc::new(AtomicU64::new(0)),
             bytes_out: Arc::new(AtomicU64::new(0)),
             events,
+            emu_one_way: Duration::ZERO,
+            emu_loss: 0.0,
         }
     }
 
@@ -123,6 +129,7 @@ impl Net {
         let (mut rd, mut wr) = s.into_split();
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (tx, mut rx) = mpsc::channel::<Arc<Vec<u8>>>(OUT_QUEUE);
+        let (one_way, loss) = (self.emu_one_way, self.emu_loss);
         // hello first.
         let hello = encode_frame(&self.chain, "hello", Value::l(vec![Value::s("1"), Value::s(&self.node_id), Value::s(tvk::crypto::random_id())]));
         if wr.write_all(&hello).await.is_err() {
@@ -131,7 +138,19 @@ impl Net {
         }
         let bytes_out = self.bytes_out.clone();
         let writer = tokio::spawn(async move {
+            let mut last_release = tokio::time::Instant::now();
             while let Some(f) = rx.recv().await {
+                if !one_way.is_zero() || loss > 0.0 {
+                    // In-order (TCP-like) release: arrival + one-way delay, plus a
+                    // retransmission stall (max(200ms, 2*RTT)) for a "lost" frame.
+                    let mut rel = (tokio::time::Instant::now() + one_way).max(last_release);
+                    let r = u32::from_le_bytes(tvk::crypto::random_bytes::<4>()) as f64 / u32::MAX as f64;
+                    if r < loss {
+                        rel += (one_way * 4).max(Duration::from_millis(200));
+                    }
+                    tokio::time::sleep_until(rel).await;
+                    last_release = rel;
+                }
                 if tokio::time::timeout(Duration::from_secs(30), wr.write_all(&f)).await.map(|r| r.is_err()).unwrap_or(true) {
                     break;
                 }

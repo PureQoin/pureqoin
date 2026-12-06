@@ -1,1 +1,145 @@
-<!doctype html><title>PureQoin explorer</title>placeholder
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PureQoin Explorer — TVK/1 testnet</title>
+<style>
+  :root { --bg:#0f1419; --panel:#161d26; --line:#253040; --fg:#dde6ef; --dim:#8a9aab; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --acc:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 22px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; letter-spacing:.3px; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--dim); }
+  .tag.ok { color:var(--ok); border-color:#2a5a33; } .tag.warn { color:var(--warn); border-color:#5e4a1a; } .tag.bad { color:var(--bad); border-color:#6a2a2a; }
+  main { display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; padding:16px 22px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  section h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--dim); font-weight:600; }
+  .stats { display:grid; grid-template-columns: repeat(4,1fr); gap:10px; }
+  .stat { background:#0f151d; border:1px solid var(--line); border-radius:6px; padding:10px; }
+  .stat .v { font-size:20px; font-variant-numeric: tabular-nums; } .stat .k { color:var(--dim); font-size:11px; text-transform:uppercase; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid var(--line); font-size:13px; }
+  th { color:var(--dim); font-weight:500; font-size:11px; text-transform:uppercase; }
+  code, .mono { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+  input, button { font:inherit; background:#0f151d; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 9px; }
+  input { width:100%; } button { cursor:pointer; background:#1d2733; } button:hover { border-color:var(--acc); }
+  .row { display:flex; gap:8px; margin-bottom:8px; }
+  pre { white-space:pre-wrap; word-break:break-all; background:#0f151d; border:1px solid var(--line); border-radius:6px; padding:8px; max-height:260px; overflow:auto; font-size:12px; }
+  .note { color:var(--dim); font-size:12px; }
+  .full { grid-column: 1 / -1; }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>PureQoin <span class="mono" style="color:var(--dim)">PQN</span></h1>
+  <span class="tag">TVK/1 · test network only</span>
+  <span class="tag" id="mode">—</span>
+  <span class="tag" id="health">connecting…</span>
+  <span class="note" style="margin-left:auto">Read-only explorer of the local node. Balances shown are <b>finalized</b> (BFT quorum certificate). Admitted transactions are shown as <b>pending</b>, never as settled.</span>
+</header>
+<main>
+  <section class="full">
+    <h2>Chain</h2>
+    <div class="stats">
+      <div class="stat"><div class="k">Finalized height</div><div class="v" id="height">—</div></div>
+      <div class="stat"><div class="k">Supply (minted, finalized)</div><div class="v" id="supply">—</div></div>
+      <div class="stat"><div class="k">Contribution pool</div><div class="v" id="pool">—</div></div>
+      <div class="stat"><div class="k">Peers · mempool (pending)</div><div class="v" id="peers">—</div></div>
+    </div>
+    <p class="note mono" id="chain"></p>
+  </section>
+
+  <section>
+    <h2>Recent finalized blocks</h2>
+    <table><thead><tr><th>Height</th><th>Txs</th><th>Issuance</th><th>Reward recipient</th><th>QC (round · signers)</th><th>Size</th></tr></thead><tbody id="blocks"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Validators (active set)</h2>
+    <table><thead><tr><th>Account</th><th>Weight</th><th>Policy</th></tr></thead><tbody id="vals"></tbody></table>
+    <h2 style="margin-top:16px">Open useful-work jobs</h2>
+    <table><thead><tr><th>Job</th><th>Worker</th><th>Deadline</th><th>Reward + match</th><th>Rows</th></tr></thead><tbody id="jobs"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Look up</h2>
+    <div class="row"><input id="q" placeholder="account id · tvkt: address · txid · block height"><button onclick="lookup()">Find</button></div>
+    <pre id="out" class="mono">Enter an account, address, txid or height.</pre>
+    <p class="note">Merchant check: a payment is final only when its block's QC verifies against the active set. For untrusted gateways, replay with <code>pqn verify</code> or the independent <code>verifier/pqn_verify.py</code>.</p>
+  </section>
+
+  <section>
+    <h2>Local signing helper</h2>
+    <p class="note">Keys never reach this page or the node. Run <code>pqn --wallet DIR sign-helper</code>; it listens on 127.0.0.1 only and asks for confirmation <b>in your terminal</b> before signing.</p>
+    <div class="row"><input id="to" placeholder="recipient id or tvkt: address"><input id="amt" placeholder="amount, e.g. 0.25PQN" style="max-width:170px"></div>
+    <div class="row"><input id="helper" value="http://127.0.0.1:27700" style="max-width:240px"><button onclick="pay()">Request signature</button><button onclick="invoice()">Invoice URI</button></div>
+    <pre id="payout" class="mono"></pre>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const PQN = 100000000n;
+const fmt = (a) => { a = BigInt(a); const s = (a % PQN).toString().padStart(8,'0'); return `${a / PQN}.${s} PQN`; };
+const short = (h, n=10) => h ? h.slice(0,n) + '…' : '';
+async function j(path) { const r = await fetch(path); if (!r.ok) throw new Error((await r.json()).error || r.status); return r.json(); }
+let CHAIN = '';
+async function refresh() {
+  try {
+    const s = await j('/v1/status');
+    CHAIN = s.chain;
+    $('height').textContent = s.height;
+    $('supply').textContent = fmt(s.supply);
+    $('pool').textContent = fmt(s.pool);
+    $('peers').textContent = `${s.peer_count} · ${s.mempool}`;
+    $('mode').textContent = `mode: ${s.mode}`;
+    $('chain').textContent = `chain ${s.chain.slice(0,32)}…  root ${s.root.slice(0,24)}… (SHA-512 ‖ SHA3-512)`;
+    const age = s.last_commit_ms ? (Date.now() - s.last_commit_ms)/1000 : 0;
+    const h = $('health');
+    if (s.halted) { h.textContent = 'HALTED: ' + s.halted; h.className = 'tag bad'; }
+    else if (age > 30) { h.textContent = `no finality for ${age.toFixed(0)} s`; h.className = 'tag warn'; }
+    else { h.textContent = `finalizing · round ${s.round}`; h.className = 'tag ok'; }
+    $('vals').innerHTML = s.validators.map(v => `<tr><td class="mono">${short(v[0],16)}</td><td>${v[1]}</td><td>${v[2].map(p=>p[0]==='1'?'SHA2-256f':'SHAKE-256s').join(' + ')}</td></tr>`).join('');
+    const b = await j('/v1/blocks?limit=12');
+    $('blocks').innerHTML = b.map(x => `<tr><td><a href="#" onclick="show(${x.height});return false">${x.height}</a></td><td>${x.txs}</td><td>${fmt(x.issuance)}</td><td class="mono">${short(x.proposer)}</td><td>r${x.qc_round} · ${x.qc_signers.length}</td><td>${(x.block_bytes/1024).toFixed(0)}K+${(x.qc_bytes/1024).toFixed(0)}K</td></tr>`).join('');
+    const jb = await j('/v1/jobs');
+    $('jobs').innerHTML = jb.jobs.length ? jb.jobs.map(x => `<tr><td class="mono">${short(x[0])}</td><td class="mono">${short(x[2])}</td><td>${x[3]}</td><td>${fmt(BigInt(x[4])+BigInt(x[5]))}</td><td>${x[6].length}</td></tr>`).join('') : '<tr><td colspan=5 class="note">none</td></tr>';
+  } catch (e) { $('health').textContent = 'node unreachable'; $('health').className = 'tag bad'; }
+}
+async function show(h) { $('q').value = h; lookup(); }
+async function lookup() {
+  let q = $('q').value.trim(); const out = $('out');
+  try {
+    if (/^\d+$/.test(q)) {
+      const b = await j('/v1/block/' + q);
+      out.textContent = `FINALIZED block ${b.height}\nid ${b.block_id}\nstate root ${b.state_root}\nheader ${JSON.stringify(b.block[0])}\ntxs ${b.block[1].length}\nQC: ${b.qc.length} precommits, round ${b.qc[0][1]}, signers:\n` + b.qc.map(v => '  ' + v[4] + '  suites ' + v[5].map(w=>w[0]).join('+')).join('\n');
+    } else {
+      if (q.startsWith('tvkt:')) { const p = q.split(':'); if (p[1] !== CHAIN) throw new Error('address is for a different chain'); q = p[2]; }
+      if (q.length === 64) {
+        const a = await j('/v1/account/' + q);
+        out.textContent = `account ${q}\naddress ${a.address}\nliquid ${fmt(a.liquid)} (finalized at height ${a.height})\nbond ${fmt(a.bond)}  nonce ${a.nonce}  policy v${a.policy_version}\nexit height ${a.exit_height}\nvalidator: ${a.validator}`;
+      } else {
+        const t = await j('/v1/tx/' + q);
+        out.textContent = t.status === 'finalized' ? `FINALIZED at height ${t.height} (block ${short(t.block_id,24)}, QC ${t.qc.length} signatures)` : t.status === 'pending' ? 'PENDING — admitted to mempool, NOT final' : 'unknown txid';
+      }
+    }
+  } catch (e) { out.textContent = 'error: ' + e.message; }
+}
+async function pay() {
+  const out = $('payout');
+  out.textContent = 'waiting for confirmation in the wallet terminal…';
+  try {
+    const r = await fetch($('helper').value + '/sign', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ to: $('to').value.trim(), amount: $('amt').value.trim() }) });
+    const x = await r.json();
+    out.textContent = x.error ? 'refused: ' + x.error : `${x.status}  txid ${x.txid}\n(pending ≠ settled; watch the block list for finality)`;
+  } catch (e) { out.textContent = 'signing helper not reachable (start it with: pqn sign-helper)'; }
+}
+function invoice() {
+  const to = $('to').value.trim(), amt = $('amt').value.trim();
+  $('payout').textContent = `${to.startsWith('tvkt:') ? to : 'tvkt:' + CHAIN + ':' + to}?amount=${encodeURIComponent(amt)}\n\nQR: run  pqn invoice --amount ${amt || '<amount>'}  (renders the QR locally in the terminal)`;
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

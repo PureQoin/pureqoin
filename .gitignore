@@ -8,3 +8,5 @@ wallet-*/
 /benchmarks/out/tmp/
 .DS_Store
 __pycache__/
+/devnet-faults/
+/evidence/latest/
