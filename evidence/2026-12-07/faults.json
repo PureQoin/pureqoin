@@ -1,0 +1,51 @@
+{
+ "after_restart_new_blocks_15s": 5,
+ "bad_txs": {
+  "case": "bad_txs",
+  "duplicate_signatures_400": true,
+  "non_canonical_400": true,
+  "number_not_string_400": true,
+  "ok": true,
+  "overflow_amount_400": true,
+  "short_signature_400": true,
+  "unknown_suite_400": true,
+  "unknown_tx_type_400": true
+ },
+ "crash_restart_v1_new_blocks_12s": 3,
+ "equivocation_detected": "[1796595215.999] EQUIVOCATION detected: validator 6b73e9e59934.. h=31 r=7 prevote",
+ "equivocations_detected_after_crash": 0,
+ "evidence_offences_in_state": 1,
+ "final_heights": "32 32 32 32 ",
+ "forged_qc": {
+  "case": "forged_qc",
+  "corrupt_signature_rejected": true,
+  "duplicate_signer_rejected": true,
+  "future_block_not_applied": true,
+  "genuine_accepted": true,
+  "ok": true,
+  "qc_for_other_block_rejected": true,
+  "target_height_before": 0,
+  "two_of_four_rejected": true
+ },
+ "healed_distinct_block_ids_at_same_height": 1,
+ "healed_new_blocks_15s": 5,
+ "late_join_root_matches": true,
+ "late_join_synced_to": 26,
+ "malformed_frames": {
+  "case": "malformed",
+  "garbage_frame_disconnect": true,
+  "no_hello_disconnect": true,
+  "node_healthy_after": true,
+  "noncanonical_disconnect": true,
+  "ok": true,
+  "oversize_disconnect": true,
+  "wrong_chain_disconnect": true,
+  "zero_length_disconnect": true
+ },
+ "one_down_new_blocks_15s": 3,
+ "partition_side_a_new_blocks_15s": 0,
+ "partition_side_b_new_blocks": 0,
+ "two_down_new_blocks_15s": 0,
+ "v2_height_after_restart": 14,
+ "v3_height_after_restart": 14
+}

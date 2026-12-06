@@ -1,0 +1,25 @@
+
+[11:57:11] == setting up 4-validator network
+
+[11:57:18] bonding 1 PQN on all 4 validators (equal weights)
+
+[11:57:25] waiting for epoch boundary 20
+
+[11:58:18] active set now: 4 stake
+
+[11:58:20] == v4-rtt0-loss0: starting nodes
+
+[11:58:28] creating 800 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
+registering 800 accounts (<=16 per block)...
+funding round 1/8 done (4 payments)
+funding round 2/8 done (8 payments)
+funding round 3/8 done (16 payments)
+funding round 4/8 done (32 payments)
+funding round 5/8 done (64 payments)
+funding round 6/8 done (128 payments)
+funding round 7/8 done (256 payments)
+funding round 8/8 done (292 payments)
+{"accounts":800,"file":"/Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4/accounts.secret"}
+
+[12:02:28] -- v4-rtt0-loss0 rate 1 TPS for 600 s
+L1 load: rate 1/s for 600s over 800 senders, 4 nodes, seed 4001

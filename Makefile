@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
-.PHONY: all build bootstrap devnet devnet-stop status demo mining upgrade scale test test-unit test-verifier faults benchmark verify evidence clean
+.PHONY: interop audit all build bootstrap devnet devnet-stop status demo mining upgrade scale test test-unit test-verifier faults benchmark verify evidence clean
 
 all: build
 
@@ -44,6 +44,12 @@ faults: build             ## restart/sync, 3/4 and 2/4, 2/2 partition, late join
 	scripts/faults.sh
 
 test: build test-unit test-verifier faults
+
+interop: build            ## GOLD GATE: 2 Rust + 2 Go (../pureqoin-go) validators on one chain
+	scripts/interop.sh
+
+audit:                    ## crypto dependency audit (no TLS/ECC/RSA/lattice; only SLH-DSA names reach OpenSSL)
+	scripts/crypto_audit.sh
 
 benchmark: build          ## section 11 load + channel sweeps (long; see benchmarks/README.md)
 	scripts/benchmark.sh

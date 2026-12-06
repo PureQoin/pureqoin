@@ -1,0 +1,29 @@
+warning: method `contains` is never used
+  --> node/src/mempool.rs:34:12
+   |
+25 | impl Mempool {
+   | ------------ method in this implementation
+...
+34 |     pub fn contains(&self, txid: &str) -> bool {
+   |            ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+[11:57:11] == setting up 4-validator network
+
+[11:57:18] bonding 1 PQN on all 4 validators (equal weights)
+PENDING  8b8087819a5debc2d2ab24bb65cb46182838ecacbd01e20839f8c6ba9a3eefe035f01bf4ab3359126cf165e6bdf7079130f470f1e636a81cf2e0edad6b58036fdfec18e928fe86d04f3373d5857ffa23700a5d2e8592cb68f23ccbf8fa57f1d9988f652fbea22563dddff30f518a303d28f0044c736ccea402f371928baa26c7 (admitted to mempool — not final)
+PENDING  12f4134350f63d4d43b49bedadffa168ca0c01c7357d3d6d8c6f25d9d644517910f800b193003bc7edc417cd57abb00266cc3d8bd5502e02ed0f14d8e8b8bdc7a0094d1c86dee8e6a7ba8df5a3cde89baccee4ee12b79453cf96d6b5b954727e05c4392c7399850347fcf9496fcc4f50f8455b2e6ddc4c40aa2827793e026e88 (admitted to mempool — not final)
+PENDING  ac431b08cb1e545f501d5bd2249781db8dc1b115a6d4db150229e45c2002e785129a291530f6268de26a2a51987571df4ff6a16b7a5ae194da3b5c0008e298a54e38d91b5e7954db0aa312ffd7370cc2ceb3d9f3e3de6e393b42c2e2ce1c6a94a4eb27f1342639f1857a100ff9e1d5f627d94f9f376162c2bb6335d8bf4ba9ae (admitted to mempool — not final)
+PENDING  fa3a717adcceb01959108514bb49209a7ed708cd54c74b45e0a3846ae4c381a417e4d03ead39dc2e87427496c77464ba0c54d2e9417363893e2b8164bdf2e79b03258068528c94177ff12557731b6a8c093fa4664bc04fb95675df581268da7791e22794698272172d20ec643c37d64f195c29848a9fa008f083649e9e7ed3ba (admitted to mempool — not final)
+
+[11:57:25] waiting for epoch boundary 20
+
+[11:58:18] active set now: 4 stake
+
+[11:58:20] == v4-rtt0-loss0: starting nodes
+
+[11:58:28] creating 800 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
+
+[12:02:28] -- v4-rtt0-loss0 rate 1 TPS for 600 s

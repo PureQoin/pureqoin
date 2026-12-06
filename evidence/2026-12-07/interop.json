@@ -1,0 +1,29 @@
+{
+ "blocks_1_8_agree_and_cross_signed": true,
+ "final_heights": "21 21 21 21 ",
+ "genesis_bytes_identical_rust_vs_go": true,
+ "genesis_sha256": "96a5e05fd6d42a048f05859d2f25a66464c912c35dc0359fa9aa4a6578a86e2b",
+ "go_signed_payment_via_rust_node_finalized": "dave liquid 7000000 on rust v1",
+ "go_status_root_matches_rust": true,
+ "go_v3_resynced_to": 17,
+ "rust_signed_register_via_go_node": {
+  "block_id": null,
+  "height": 10,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "e3eb0cc863948daac3197876f0d9606a2c43ea932131eda92fd5de3b5d13e977a66fec3072e0ef3576bd7179027aafd8a8bb209bf58dea5fb230add3073df911bf6f19c88d2d38edcf128982849a79f8c0072748129027a55f6e4b7b4ce41ff22ed21d030befdfc240dc172e02cbd1c80e9609ee23fb918220872e88466083eb"
+ },
+ "rust_validator_payment_via_go_node": {
+  "block_id": null,
+  "height": 14,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "ef4845ba76434ddaccd2777f8e0aef1c7119bffc745b1d01cb833ab7c333b697c6b501e37837e471598399942e20a9e992218ecd70005db2cdf6ef9c8bcc0c144c9d5f7865a823ca117e9fc266a17546521700b3ae76b99b1088db1fa41c81f225b4c88e51648078daa4b2bc5815156590b7a278ec1aa3801af58df8e3530c67"
+ },
+ "supply_at_1_rust_api": "200000000",
+ "supply_at_4_rust_api": "800000000",
+ "three_of_four_go_majority_new_blocks_15s": 3,
+ "three_of_four_mixed_new_blocks_15s": 3,
+ "verify_exp-go": "rust=a5da8979b926495144535484 python=a5da8979b926495144535484 go=n/a",
+ "verify_exp-rust": "rust=a5da8979b926495144535484 python=a5da8979b926495144535484 go=n/a"
+}

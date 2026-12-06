@@ -1,0 +1,40 @@
+test_decode_rejects (__main__.TestCodec.test_decode_rejects) ... ok
+test_decode_roundtrip (__main__.TestCodec.test_decode_roundtrip) ... ok
+test_depth_limit (__main__.TestCodec.test_depth_limit) ... ok
+test_encode_matches_json_dumps (__main__.TestCodec.test_encode_matches_json_dumps) ... ok
+test_integer_schema (__main__.TestCodec.test_integer_schema) ... ok
+test_issuance (__main__.TestCodec.test_issuance) ... ok
+test_spec_vectors (__main__.TestCodec.test_spec_vectors) ... ok
+test_canonical_bytes (__main__.TestCompanionChecks.test_canonical_bytes) ... ok
+test_channel_rules (__main__.TestCompanionChecks.test_channel_rules) ... ok
+test_refund_close_only_by_A (__main__.TestCompanionChecks.test_refund_close_only_by_A) ... ok
+test_rewards (__main__.TestCompanionChecks.test_rewards) ... ok
+test_all_tx_types_exercised (__main__.TestFixture.test_all_tx_types_exercised) ... ok
+test_cli (__main__.TestFixture.test_cli) ... ok
+test_informative_states_agree (__main__.TestFixture.test_informative_states_agree) ... ok
+test_manifest (__main__.TestFixture.test_manifest) ... ok
+test_signatures_counted (__main__.TestFixture.test_signatures_counted) ... ok
+test_supply_milestones (__main__.TestFixture.test_supply_milestones) ... ok
+test_baseline_prefix_ok (__main__.TestNegative.test_baseline_prefix_ok) ... ok
+test_block_sequence_gap (__main__.TestNegative.test_block_sequence_gap) ... ok
+test_cli_exit_code_on_failure (__main__.TestNegative.test_cli_exit_code_on_failure) ... ok
+test_missing_trailing_newline (__main__.TestNegative.test_missing_trailing_newline) ... ok
+test_non_test_genesis_label (__main__.TestNegative.test_non_test_genesis_label) ... ok
+test_noncanonical_whitespace (__main__.TestNegative.test_noncanonical_whitespace) ... ok
+test_qc_duplicated_signer (__main__.TestNegative.test_qc_duplicated_signer) ... ok
+test_qc_flipped_signature_byte (__main__.TestNegative.test_qc_flipped_signature_byte) ... ok
+test_qc_from_other_block (__main__.TestNegative.test_qc_from_other_block) ... ok
+test_qc_only_two_signers (__main__.TestNegative.test_qc_only_two_signers) ... ok
+test_tampered_tx_amount_fails_witness (__main__.TestNegative.test_tampered_tx_amount_fails_witness) ... ok
+test_tampered_tx_amount_raw (__main__.TestNegative.test_tampered_tx_amount_raw) ... ok
+test_wrong_chain_genesis (__main__.TestNegative.test_wrong_chain_genesis) ... ok
+test_wrong_issuance (__main__.TestNegative.test_wrong_issuance) ... ok
+test_wrong_new_root (__main__.TestNegative.test_wrong_new_root) ... ok
+test_wrong_proposer (__main__.TestNegative.test_wrong_proposer) ... ok
+test_only_two_algorithms (__main__.TestSlhDsaKat.test_only_two_algorithms) ... ok
+test_sigver_and_siggen (__main__.TestSlhDsaKat.test_sigver_and_siggen) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 7.916s
+
+OK

@@ -1,0 +1,24 @@
+{
+ "rust": {
+  "ok": true,
+  "tip": 116,
+  "root": "98ef541956d86caf7fb3a2d6fd89350563c7597055108ebcc7184f785adeef756e6a54ef42756bfc27a5f4a905641a66364b47c55a5269731f587eaef96a6e0daa25cc43539023af0fd822d3fb4e6d760cac2e9cd15231eafc80fc06cc27b3b44e8e65aaf3a6b1c7a8fcfb6ca711ad3352c86b5f67bec86e9a417c0d69c7aad0",
+  "supply": "23200000000",
+  "supply_at": {
+   "1": "200000000",
+   "100": "20000000000",
+   "2": "400000000",
+   "3": "600000000",
+   "4": "800000000"
+  },
+  "qc_signatures": 696
+ },
+ "python_independent": {
+  "ok": true,
+  "tip": 116,
+  "root": "98ef541956d86caf7fb3a2d6fd89350563c7597055108ebcc7184f785adeef756e6a54ef42756bfc27a5f4a905641a66364b47c55a5269731f587eaef96a6e0daa25cc43539023af0fd822d3fb4e6d760cac2e9cd15231eafc80fc06cc27b3b44e8e65aaf3a6b1c7a8fcfb6ca711ad3352c86b5f67bec86e9a417c0d69c7aad0",
+  "supply": "23200000000",
+  "signatures": 797
+ },
+ "agree": true
+}

@@ -1,0 +1,46 @@
+## crypto-related crates in the dependency graph (all workspace binaries)
+aes v0.8.4
+aes-gcm v0.10.3
+argon2 v0.5.3
+blake2 v0.10.6
+cipher v0.4.4
+crypto-common v0.1.7
+digest v0.10.7
+getrandom v0.2.17
+keccak v0.1.6
+sha2 v0.10.9
+sha3 v0.10.9
+subtle v2.6.1
+universal-hash v0.5.1
+
+## forbidden families present? (expect none)
+none
+
+## algorithm names passed to OpenSSL (core/src/crypto.rs)
+c"SLH-DSA-SHA2-256f"
+c"SLH-DSA-SHAKE-256s"
+other EVP fetch/new_from_name call sites use only Suite::alg_name():
+  181:            EVP_PKEY_new_raw_private_key_ex(ptr::null_mut(), self.suite.alg_name().as_ptr(), ptr::null(), self.raw.as_ptr(), SK_LEN)
+  204:            let ctx = Ctx(EVP_PKEY_CTX_new_from_name(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null()));
+  249:            let alg = SigAlg(EVP_SIGNATURE_fetch(ptr::null_mut(), self.suite.alg_name().as_ptr(), ptr::null()));
+  301:        let key = EVP_PKEY_new_raw_public_key_ex(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null(), pk.as_ptr(), PK_LEN);
+  308:        let alg = SigAlg(EVP_SIGNATURE_fetch(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null()));
+
+## libcrypto symbols imported by pqn-node (dynamic linkage check)
+ERR_clear_error
+EVP_PKEY_CTX_free
+EVP_PKEY_CTX_new_from_pkey
+EVP_PKEY_free
+EVP_PKEY_new_raw_private_key_ex
+EVP_PKEY_new_raw_public_key_ex
+EVP_PKEY_sign
+EVP_PKEY_sign_message_init
+EVP_PKEY_verify
+EVP_PKEY_verify_message_init
+EVP_SIGNATURE_fetch
+EVP_SIGNATURE_free
+OpenSSL_version
+OpenSSL_version_num
+OSSL_PARAM_construct_end
+OSSL_PARAM_construct_int
+OSSL_PARAM_construct_octet_string
