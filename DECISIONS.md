@@ -1,0 +1,67 @@
+# Design decisions and proposed errata
+
+Normative text: `docs/PROTOCOL.md`, TVK/1 1.0.0-rc1, SHA-256
+`e576ee9178e4c5090f301bf874c24c5ef926e3fba8b63633bbf9fa47163e4034` (byte-identical
+to the text embedded in `docs/MASTER-PROMPT.md`).
+
+Policy agreed with the project owner (2026-12-07): when the protocol is ambiguous
+on a consensus rule, record a **proposed erratum**, implement the most
+conservative reading, keep building, and flag it in `RESULTS.md`. Every client in
+this project (Rust node, Python verifier, Go client) implements the *same*
+interpretation below so that they agree byte-for-byte; the interpretations are
+not claimed to be the protocol author's intent until ruled on.
+
+## Proposed errata (consensus-affecting interpretations)
+
+| ID | Spec text | Ambiguity | Interpretation implemented |
+|---|---|---|---|
+| E-01 | §4 "pay from liquid before action, revert full tx on failure" vs "Block with ANY invalid tx invalid" | Is a failing tx reverted inside a valid block, or does it invalidate the block? | A tx that fails any check makes the **whole block invalid**. "Revert" applies only to proposer-side selection (a proposer skips failing candidates; handlers never partially mutate). |
+| E-02 | §4 evidence: "recording H(["offence",id,h_old,round,phase])" | `id` = vote-pair ID or offender ID? Only the offender ID gives "once per offender/height/round/phase". | `id` = **offender validator account ID**. `h_old`, `round` as integer strings, `phase` = `prevote`/`precommit`. |
+| E-03 | §8 "global pool budget bounded" | No numeric global budget given. | Bootstrap mode: `match <= 10000000`, `match <= reward`, `match <= pool`. The pool balance itself is the only global bound. Stake mode: `match` must be `0`. |
+| E-04 | §4 rotate: "single can add second, or replace one suite with other" | Allowed transitions not enumerated; dual→dual unspecified. | single(s,pk) → dual **containing the identical (s,pk) entry**; single(s,pk) → single(s',pk') with **s' ≠ s**; dual → single rejected; **dual → dual rejected**. Plus the stated prohibitions (active validator, bond>0, exit pending, any open channel as A or B). |
+| E-05 | §4 rotate: "extra=new-policy witness over U tag consent" | Is `extra` the witness or `[witness]`? | `extra` **is** the witness array `[[suite,sig],...]` under the new policy over `D("consent",chain,U)`. |
+| E-06 | §8 "before job creation sponsor must transfer >=1000 atoms (fee stipend) to worker" | Consensus rule or procedure? | **Procedure, not a validity rule** (not checked in `job_open`). The wallet/scheduler always sends the stipend first; the worker cannot claim without fee funds anyway. |
+| E-07 | §6 propose timeout 1000 ms at round 0 vs "delay fresh round-0 proposal until 2s since previous commit" | If peers enter round 0 at commit time, their 1 s propose timer always expires before the 2 s-delayed proposal arrives, so every height would need round 1. | Pacing (local, non-consensus) **delays entry into round 0 of the next height** (including the start of the propose timer) until 2 s after the local commit. |
+| E-08 | §3 "test label begins `test-`" | Must non-`test-` labels be rejected? | Genesis parsing **rejects** labels not starting with `test-` (TVK/1 authorizes test networks only). |
+| E-09 | §4 evidence "valid under historical active policy" | Which set? | The set that voted at `h_old`: `validators` of the finalized state at height `h_old-1`. Evidence requires `h_old >= 1` and `h_old < h <= h_old+2000`. |
+| E-10 | §5 commit "from any round with valid QC" | QC contents are not part of `block_id`. | Any sorted (by validator ID), unique set of precommits for (h, r, block_id) meeting Q is a valid QC; different nodes may store different valid QCs for the same block. |
+| E-11 | §4 "One transaction per sender per block" | Does `register` count? | Yes: the registering ID is that tx's sender. |
+| E-12 | §8 `job_claim` args `[jobid,result]` | Encoding of `result`. | `result` is the 4-element array `[count,sum,min,max]` of canonical integer strings; must equal `sum-v1(rows)` exactly. |
+| E-13 | §7 weights | When do slashing or new bonds change weight? | Only at the next epoch boundary (weights are re-read from bonds when the set is recomputed). If the inequality fails, the prior set **and its prior weights** are kept. |
+| E-14 | §5 order of end-of-block steps | Fees vs. membership. | txs (sorted by txid) → fees to header proposer → if `h % 20 == 0`: membership update, then release mature exits (not in the *new* set) → mint `R` (80 % proposer, rest pool) → height. |
+
+## Implementation decisions (non-consensus)
+
+* **Language**: Rust 1.100.1 (pinned in `rust-toolchain.toml`), dependencies pinned
+  by `Cargo.lock`.
+* **Cryptography**: system OpenSSL ≥ 3.5 (tested 3.6.4) via a ~150-line FFI binding
+  in `core/src/crypto.rs`. Only the two algorithm names `SLH-DSA-SHA2-256f` and
+  `SLH-DSA-SHAKE-256s` are ever passed to OpenSSL; no other public-key algorithm is
+  reachable. SHA-512/SHA3-512 commitments use RustCrypto `sha2`/`sha3` and are
+  checked against the protocol's embedded vectors. Wallet backup uses RustCrypto
+  `argon2` + `aes-gcm` (outside consensus). No lattice, RSA or ECC code is linked
+  into any consensus path; transport has no TLS.
+* **Known-answer tests**: NIST ACVP-Server SLH-DSA keyGen/sigGen/sigVer vectors for
+  exactly our two parameter sets (`fixtures/kat/`, provenance + SHA-256 inside),
+  including RFC 9909 raw-key layout (PK.seed‖PK.root).
+* **Consensus engine**: sans-IO state machine (`core/src/consensus.rs`) implementing
+  Algorithm 1 line by line; the node persists `Persisted` (height, round, step,
+  locks, valid value + proof, signed-vote log) with `fsync` **before** signing, and
+  refuses to sign a different target for an already-signed (h, r, phase).
+* **Signing latency**: SHAKE-256s signing ≈ 0.53 s on Apple M4 Max; the two suite
+  signatures of a dual witness are produced in parallel threads.
+* **Storage**: SQLite (WAL, `synchronous=FULL`), one transaction per finalized block
+  (block, QC, state, tx index) committed before any commit notification.
+* **Pacing / timers**: as E-07; timers from §6.
+* **Commit gossip**: on decision a node broadcasts `commit [B,QC]`; laggards accept
+  it from any round (found necessary by model testing: a Byzantine validator that
+  sends conflicting precommits to different peers can otherwise strand one honest
+  node without a quorum view).
+
+## Repository / organization
+
+* Code: GitHub organization `pureqoin` — `pureqoin/pureqoin` (Rust node, wallet,
+  worker, explorer, Python verifier, tests, benchmarks) and `pureqoin/pureqoin-go`
+  (independent second full client).
+* Episode showcase: `60-Dev-Minutes/ep003-pureqoin` (docs, functional examples,
+  evidence, time tracking; code via submodules).
