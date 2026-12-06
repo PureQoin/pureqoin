@@ -36,7 +36,7 @@ impl Mempool {
     }
 
     /// Admission against the latest finalized state (next height `h`).
-    pub fn admit(&mut self, tx: Tx, st: &State, h: u64, chain: &str) -> Result<(), Reject> {
+    pub fn admit(&mut self, tx: Tx, st: &State, h: u64, chain: &str, hist: &dyn tvk::ledger::History) -> Result<(), Reject> {
         if self.txs.contains_key(&tx.txid) {
             return Err(Reject::Duplicate("already pending".into()));
         }
@@ -75,11 +75,13 @@ impl Mempool {
                 if !a.policy.verify("tx", chain, &tx.u, &tx.witness) {
                     return Err(Reject::Invalid("bad witness".into()));
                 }
-                if tx.kind == Kind::Rotate {
-                    if let Args::Rotate(np) = &tx.args {
-                        if !np.verify("consent", chain, &tx.u, &tx.extra) {
-                            return Err(Reject::Invalid("bad consent witness".into()));
-                        }
+                // Dry-run the less common kinds against the finalized state when
+                // the tx is next in line, so users get an explicit rejection.
+                if !matches!(tx.kind, Kind::Pay) && tx.nonce == a.nonce + 1 {
+                    let mut scratch = st.clone();
+                    let cx = tvk::ledger::Ctx { chain, height: h, hist };
+                    if let Err(e) = tvk::ledger::apply_tx(&mut scratch, &tx, &cx) {
+                        return Err(Reject::Invalid(e.to_string()));
                     }
                 }
             }

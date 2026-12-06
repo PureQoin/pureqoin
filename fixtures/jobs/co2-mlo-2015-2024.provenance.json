@@ -1,0 +1,17 @@
+{
+ "dataset": "NOAA GML Mauna Loa Observatory monthly mean CO2 (co2_mm_mlo.csv)",
+ "source_url": "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv",
+ "retrieved": "2026-12-07",
+ "source_sha256": "163cadae3baa6dec7d3ae066108b50d1018a78447b1b6fc2b6e3936465549d16",
+ "license": "NOAA GML: 'made freely available to the public and the scientific community' (US Government work); cite Lan, Tans & Thoning, NOAA GML",
+ "transformation": "rows 2015-01..2024-12; label=YYYY-MM; value=round(monthly average ppm * 100) as integer (ppm x100)",
+ "rows": 120,
+ "expected_sum_v1": [
+  "120",
+  "4952865",
+  "39782",
+  "42691"
+ ],
+ "rows_sha256": "a94911190833ba348aeaf20db38477dc330bd80074617e3bffa062ef731cb774",
+ "caveat": "Correctness-verifiable aggregation for testing the job mechanism; not evidence of valuable external work or energy benefit."
+}

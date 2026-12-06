@@ -453,7 +453,7 @@ impl Node {
             Ev::SignedTx(t) => {
                 if let Ok(tx) = Tx::parse(&t, &self.chain) {
                     let h = self.h();
-                    if self.mempool.admit(tx, &self.st, h, &self.chain).is_ok() {
+                    if self.mempool.admit(tx, &self.st, h, &self.chain, &self.hist).is_ok() {
                         self.net.broadcast("tx", t, None);
                     }
                 }
@@ -506,7 +506,7 @@ impl Node {
             return (409, "already finalized".into());
         }
         let h = self.h();
-        match self.mempool.admit(tx, &self.st, h, &self.chain) {
+        match self.mempool.admit(tx, &self.st, h, &self.chain, &self.hist) {
             Ok(()) => {
                 if from.is_none() || self.cfg.relay {
                     self.net.broadcast("tx", t, from);

@@ -30,6 +30,17 @@ not claimed to be the protocol author's intent until ruled on.
 | E-13 | §7 weights | When do slashing or new bonds change weight? | Only at the next epoch boundary (weights are re-read from bonds when the set is recomputed). If the inequality fails, the prior set **and its prior weights** are kept. |
 | E-14 | §5 order of end-of-block steps | Fees vs. membership. | txs (sorted by txid) → fees to header proposer → if `h % 20 == 0`: membership update, then release mature exits (not in the *new* set) → mint `R` (80 % proposer, rest pool) → height. |
 
+| E-15 | §6 "Quorum Q(S) iff 3*sum(unique valid voting weights)>2*sum(active weights)" | May a QC contain extra invalid/unknown-signer votes as long as the valid ones reach Q? | **No.** A QC containing any malformed, unsigned, non-member, duplicate or mismatched vote is rejected as a whole (node, Rust verify, Python verifier). |
+| E-16 | §5 "Block bytes <= 33554432" | Block alone or block + QC? | `E(B)` only; the commit/frame cap (64 MiB) bounds `[B,QC]`. |
+| E-17 | §4 evidence | Order of the two votes; may a target be `nil`? | Either order; targets may be `nil` or any 256-hex ID as long as they differ. |
+| E-18 | §3/§4 key uniqueness | Only genesis requires unique keys. | `register`/`rotate` may reuse another account's public key (not rejected). |
+| E-19 | §1 "this file and its embedded test vectors control" | PROTOCOL.md contains no vectors; they are in MASTER-PROMPT.md after the protocol markers (outside the hashed text). | All implementations test against the MASTER-PROMPT vectors; flagged for the next protocol version. |
+
+Observations reported by the independent verifier (spec behaviour, not errata): when the
+stake inequality fails at a boundary the prior set and weights persist, so a slashed
+validator keeps its full weight and an exiting validator in that set cannot be released
+until enough new validators bond. Recommend a governance review.
+
 ## Implementation decisions (non-consensus)
 
 * **Language**: Rust 1.100.1 (pinned in `rust-toolchain.toml`), dependencies pinned
