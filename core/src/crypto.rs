@@ -379,7 +379,7 @@ impl Policy {
             return false;
         }
         for ((ps, pk), (ws, sig)) in self.0.iter().zip(w.0.iter()) {
-            if ps != ws || !verify_raw(*ps, pk, msg, sig) {
+            if ps != ws || !verify_cached(*ps, pk, msg, sig) {
                 return false;
             }
         }
@@ -415,6 +415,47 @@ impl Witness {
     }
 }
 
+// ------------------------------------------------- verification cache ----
+//
+// Content-addressed cache of *successful* verifications, keyed by
+// SHA-256(suite || pk || len(msg) || msg || sig). Sound because the key binds
+// every input of the verification; it only avoids repeating identical work
+// (mempool admission, proposal validation, block execution).
+
+use std::collections::HashSet;
+use std::sync::Mutex;
+
+static CACHE: Mutex<Option<HashSet<[u8; 32]>>> = Mutex::new(None);
+const CACHE_MAX: usize = 400_000;
+
+fn cache_key(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update([suite as u8]);
+    h.update(pk);
+    h.update((msg.len() as u64).to_be_bytes());
+    h.update(msg);
+    h.update(sig);
+    h.finalize().into()
+}
+
+pub fn verify_cached(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
+    let k = cache_key(suite, pk, msg, sig);
+    if CACHE.lock().unwrap().as_ref().is_some_and(|c| c.contains(&k)) {
+        return true;
+    }
+    let ok = verify_raw(suite, pk, msg, sig);
+    if ok {
+        let mut g = CACHE.lock().unwrap();
+        let c = g.get_or_insert_with(HashSet::new);
+        if c.len() >= CACHE_MAX {
+            c.clear();
+        }
+        c.insert(k);
+    }
+    ok
+}
+
 /// A key set matching a policy: the signer side.
 pub struct KeySet(pub Vec<SecretKey>);
 
@@ -428,8 +469,16 @@ impl KeySet {
     pub fn policy(&self) -> Policy {
         Policy(self.0.iter().map(|k| (k.suite, k.public())).collect())
     }
+    /// Sign with every key; the suites are signed in parallel threads.
     pub fn sign_bytes(&self, msg: &[u8]) -> Result<Witness, CryptoError> {
-        Ok(Witness(self.0.iter().map(|k| Ok((k.suite, k.sign(msg)?))).collect::<Result<_, CryptoError>>()?))
+        if self.0.len() == 1 {
+            return Ok(Witness(vec![(self.0[0].suite, self.0[0].sign(msg)?)]));
+        }
+        let sigs: Vec<Result<(Suite, Vec<u8>), CryptoError>> = std::thread::scope(|sc| {
+            let hs: Vec<_> = self.0.iter().map(|k| sc.spawn(move || Ok((k.suite, k.sign(msg)?)))).collect();
+            hs.into_iter().map(|h| h.join().expect("signer thread")).collect()
+        });
+        Ok(Witness(sigs.into_iter().collect::<Result<_, _>>()?))
     }
     pub fn sign(&self, tag: &str, chain: &str, obj: &Value) -> Result<Value, CryptoError> {
         Ok(self.sign_bytes(&codec::d(tag, chain, obj))?.to_value())

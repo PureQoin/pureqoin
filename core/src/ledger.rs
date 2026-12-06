@@ -1030,3 +1030,28 @@ pub fn sign_rotate(
 pub fn sign_channel(keys: &crate::crypto::KeySet, chain: &str, c: &Value) -> Result<Value, crate::crypto::CryptoError> {
     keys.sign("channel", chain, c)
 }
+
+/// Speculatively verify all tx witnesses of a candidate block in parallel
+/// against `prior` policies, warming the verification cache. Purely a
+/// performance aid: execution re-checks everything sequentially.
+pub fn prewarm(prior: &State, txs: &[Tx], chain: &str, threads: usize) {
+    if txs.len() < 4 {
+        return;
+    }
+    let chunk = txs.len().div_ceil(threads.max(1));
+    std::thread::scope(|sc| {
+        for part in txs.chunks(chunk) {
+            sc.spawn(move || {
+                for t in part {
+                    let pol = match &t.args {
+                        Args::Register(p) => Some(p),
+                        _ => prior.accounts.get(&t.sender).map(|a| &a.policy),
+                    };
+                    if let Some(p) = pol {
+                        let _ = p.verify("tx", chain, &t.u, &t.witness);
+                    }
+                }
+            });
+        }
+    });
+}

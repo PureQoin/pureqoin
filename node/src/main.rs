@@ -1,0 +1,101 @@
+//! pqn-node: PureQoin TVK/1 full node / validator.
+
+mod api;
+mod mempool;
+mod node;
+mod p2p;
+mod store;
+
+use clap::Parser;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use tokio::sync::mpsc;
+use tvk::state::Genesis;
+
+#[derive(Parser)]
+#[command(name = "pqn-node", about = "PureQoin (PQN) TVK/1 node — test networks only")]
+struct Args {
+    /// Genesis manifest (canonical bytes).
+    #[arg(long)]
+    genesis: PathBuf,
+    /// P2P listen address.
+    #[arg(long, default_value = "127.0.0.1:26600")]
+    listen: String,
+    /// Explicit peer host:port (repeatable).
+    #[arg(long = "peer")]
+    peers: Vec<String>,
+    /// Validator key directory (secret.key). Omit for a non-voting full node.
+    #[arg(long)]
+    key: Option<PathBuf>,
+    /// Data directory (SQLite, evidence).
+    #[arg(long)]
+    data: PathBuf,
+    /// HTTP read API bind address (localhost by default).
+    #[arg(long, default_value = "127.0.0.1:27600")]
+    http: String,
+    /// Serve the static explorer from this directory.
+    #[arg(long)]
+    explorer: Option<PathBuf>,
+    /// Local block pacing (ms after commit before round 0). Not a consensus rule.
+    #[arg(long, default_value_t = 2000)]
+    pacing_ms: u64,
+    /// Do not relay gossip (full-mesh benchmark topologies).
+    #[arg(long)]
+    no_relay: bool,
+}
+
+#[tokio::main]
+async fn main() {
+    let a = Args::parse();
+    if let Err(e) = tvk::crypto::check_openssl() {
+        eprintln!("{e}");
+        std::process::exit(2);
+    }
+    let gb = std::fs::read(&a.genesis).expect("read genesis");
+    let g = Genesis::from_bytes(&gb).expect("invalid genesis manifest");
+    let me = a.key.as_ref().map(|k| tvk::keyfile::Identity::load(k).expect("load key"));
+    if let Some(m) = &me {
+        if !g.validators.iter().any(|(id, _)| *id == m.id) {
+            node::log("note: key is not a genesis validator (will vote only if admitted to the active set)");
+        }
+    }
+    node::log(&format!("PureQoin TVK/1 node; OpenSSL {}; chain {}..; label {}", tvk::crypto::openssl_version(), &g.chain[..16], g.label));
+    let (tx, mut rx) = mpsc::channel::<node::Ev>(8192);
+    let (ntx, mut nrx) = mpsc::channel(4096);
+    let net = p2p::Net::new(g.chain.clone(), ntx);
+    let store = store::Store::open(&a.data).expect("open store");
+    let shared = Arc::new(RwLock::new(node::Shared::default()));
+    let cfg = node::Config { data: a.data.clone(), pacing_ms: a.pacing_ms, relay: !a.no_relay };
+    let mut n = node::Node::new(&g, me, net.clone(), store, cfg, shared.clone(), tx.clone());
+
+    tokio::spawn(net.clone().listen(a.listen.clone()));
+    for p in &a.peers {
+        tokio::spawn(net.clone().dial(p.clone()));
+    }
+    // Forward network events into the main loop.
+    let tx2 = tx.clone();
+    tokio::spawn(async move {
+        while let Some(e) = nrx.recv().await {
+            if tx2.send(node::Ev::Net(e)).await.is_err() {
+                break;
+            }
+        }
+    });
+    let tx3 = tx.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            if tx3.send(node::Ev::Tick).await.is_err() {
+                break;
+            }
+        }
+    });
+    let api = api::Api { shared, tx: tx.clone(), db: a.data.join("chain.sqlite"), explorer: a.explorer.clone() };
+    let listener = tokio::net::TcpListener::bind(&a.http).await.expect("bind http");
+    tokio::spawn(async move { axum::serve(listener, api::router(api)).await.unwrap() });
+
+    n.boot();
+    while let Some(ev) = rx.recv().await {
+        n.handle(ev);
+    }
+}
