@@ -295,6 +295,46 @@ impl Engine {
         self.run(o);
     }
 
+    /// A commit [B, QC] from any peer (QC signatures already verified by the
+    /// node). Accepted from any round if the QC meets Q for a non-nil target
+    /// and the block is available and valid. No trust in the sender.
+    pub fn on_commit(&mut self, round: u64, block: &BlockId, qc: &[EVote], o: &mut dyn Oracle) -> bool {
+        if self.decided.is_some() || self.halted.is_some() {
+            return false;
+        }
+        let mut seen = BTreeSet::new();
+        let mut w: u128 = 0;
+        for v in qc {
+            if !v.precommit || v.round != round || v.target.as_ref() != Some(block) || !seen.insert(v.validator.clone()) {
+                return false;
+            }
+            match self.weight(&v.validator) {
+                Some(x) => w += x as u128,
+                None => return false,
+            }
+        }
+        if !self.is_q(w) {
+            return false;
+        }
+        match o.validity(block) {
+            Some(true) => {
+                self.decided = Some(block.clone());
+                self.out.push(Action::Decide { round, block: block.clone(), qc: qc.to_vec() });
+                true
+            }
+            Some(false) => {
+                let m = format!("valid QC for invalid block {}", &block[..block.len().min(16)]);
+                self.halted = Some(m.clone());
+                self.out.push(Action::Halt(m));
+                false
+            }
+            None => {
+                self.out.push(Action::NeedBlock(block.clone()));
+                false
+            }
+        }
+    }
+
     /// Our own freshly built proposal for (height, round).
     pub fn own_proposal(&mut self, p: EProposal, o: &mut dyn Oracle) {
         self.proposed.insert(p.round, p.block.clone());
