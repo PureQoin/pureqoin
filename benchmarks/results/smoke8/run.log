@@ -1,0 +1,29 @@
+
+[11:54:09] == setting up 8-validator network
+
+[11:54:18] stake transition setup: registering 4 extra validators
+
+[11:54:24] funding extra validators
+
+[11:55:11] bonding 1 PQN on all 8 validators (equal weights)
+
+[11:55:11] waiting for epoch boundary 20
+
+[11:55:17] active set now: 8 stake
+
+[11:55:19] == v8-rtt0-loss0: starting nodes
+
+[11:55:27] creating 100 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-8)
+registering 100 accounts (<=16 per block)...
+funding round 1/5 done (4 payments)
+funding round 2/5 done (8 payments)
+funding round 3/5 done (16 payments)
+funding round 4/5 done (32 payments)
+funding round 5/5 done (40 payments)
+{"accounts":100,"file":"/Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-8/accounts.secret"}
+
+[11:56:24] -- v8-rtt0-loss0 rate 5 TPS for 30 s
+L1 load: rate 5/s for 30s over 100 senders, 4 nodes, seed 8005
+   finalized TPS 4.42  p95 4930 ms  admitted 150/150  stable=False
+
+[11:57:02] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/smoke8
