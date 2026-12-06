@@ -37,3 +37,34 @@ wait_height() { # node height timeout_s
 }
 
 log() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
+
+W="$DEVNET/wallets"
+EVID="${EVID:-$ROOT/evidence/latest}"
+mkdir -p "$EVID" 2>/dev/null || true
+
+ensure_devnet() {
+  if ! status_of 0 >/dev/null 2>&1; then
+    [ -f "$DEVNET/genesis.json" ] || "$ROOT/scripts/bootstrap.sh"
+    "$ROOT/scripts/devnet.sh" start
+    sleep 3
+  fi
+}
+pqn() { "$PQN" --node "${PQN_NODE:-$(api 0)}" "$@"; }
+idof() { python3 -I -c "import sys;from pathlib import Path;print(Path(sys.argv[1]).read_text().split('\"')[1])" "$1/identity.pub"; }
+bal() { curl -sf "$(api "${2:-1}")/v1/account/$1" | python3 -I -c "import json,sys;print(json.load(sys.stdin)['liquid'])"; }
+# Record a key=value fact (JSON-encoded value) for the evidence summary.
+fact() { python3 -I - "$EVID/$1.json" "$2" "$3" <<'PY'
+import json,sys,os
+p,k,v=sys.argv[1:4]
+d=json.load(open(p)) if os.path.exists(p) else {}
+try: v=json.loads(v)
+except Exception: pass
+d[k]=v
+json.dump(d,open(p,'w'),indent=1,sort_keys=True)
+PY
+}
+expect_reject() { # label cmd... : command must fail
+  local label=$1; shift
+  if out=$("$@" 2>&1); then echo "UNEXPECTED SUCCESS: $label"; echo "$out"; exit 1; fi
+  echo "rejected as expected ($label): $(echo "$out" | grep -o '"reason":"[^"]*"' | head -1)"
+}

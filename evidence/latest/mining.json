@@ -1,0 +1,21 @@
+{
+ "expected_result": [
+  "120",
+  "4952865",
+  "39782",
+  "42691"
+ ],
+ "job_open": {
+  "block_id": "9e5d1b19d16eb86af0acc73c8389d43016eb3c874f28b1abf86bfd136371e74a4db5d09e1bf89219332be31ff30a331287b59ad98f8a5536e79f010a9d644a10b01e55a5cf50535d64cea81b74eca6fa2edcf74c0bfb7cd8a4c96d2584e07c9bc5c5abf48ee2bc31ee108e7fb531bbf8ad7ba0e33d9ac51143b2a8f6a11af9ae",
+  "height": 12,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "5579669d1b68c5bc609bebf3e24386b50a3dcc9ac26db5d16c055f5e0e8ab76c84520e1930af51e968d799f2f7ac9e0d578272f97a2b7265c0887bcf32e883738e2adad6c5f75aebbffe0d46ecfc56c8d0f980c0a01905f7bcddacb6e0e4bc0e82686a29b289358cc8250ea555b9cfcd219f5e36d41e8a5659efead4a33fba42"
+ },
+ "rejections": [
+  "substituted-worker",
+  "wrong-result",
+  "duplicate-claim"
+ ],
+ "worker_balance": "50004000"
+}

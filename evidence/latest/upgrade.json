@@ -1,0 +1,11 @@
+{
+ "dual_root_check": "ok",
+ "offline_signed_payment": {
+  "block_id": "b739a478254cc5fb410de9f8dbd3ee0def5af06056d61102e8650a6af2e1244f2b400949c37d84f0287ab9923438d64af5579b57aaae47119af9717da17e8e7ffae89ea9ff3fb582f00f7b3f08070d1240096dc638e0875177d068dda5ca91a9af35570373abb0594dda3b41cff554bd6924a9429249bdb67781028c979775ad",
+  "height": 22,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "9d16865669d61a1cd99149500106de119430728ca54061c4d06ca018381fe2878ce669b297e1b56ddf613b5fa294f90e0886ef3009e07e8f55e78ee1b59c9528cfd4050faa2bfee5e8b2fe49385535c280c33ac274793abadd266e9badb19ec801f9cf149f5fb8b7f388f57f632eca43e1e7a2a973dd2da9c42e1ccf79658b09"
+ },
+ "rotate": "{\"block_id\":\"beaa371fbc75206fb30a407e4e5b80b82e3a36a4c2b688ab4734bebbea5cb756ba994d19da06b9df7937285a215d118b6a2d6daa0ab7ce1f0218d8196620e3f2b8f8edc8c1af3d027056cb61de14f84e6b7c229776417a97e50a4b16613d8d8ff1f8a2a562b55f2bc83dfea8dc3836bf18425d2034f1a40fd8807ffdf17151a7\",\"height\":20,\"qc_signatures\":3,\"status\":\"FINALIZED\",\"txid\":\"130a5900697fdaf1db0420e3c6c1d448b285e04e32963a3467f475e2d4cd99cf1d23c73c47b35a6a4424bf73b845621ebc3eb130721cb6b28a813a0becc926ea2c4bf6543a637d5734333947bfee434267eaf87fccb1f2a58055779e87b22f25906c262f69b27e10179d3f4c0adbeebcfdcff9b3c5ed431f3df95ba99c664eda\"}\n{\"old_key_archived\":\"/Users/martin/Documents/kratt/pureqoin/pureqoin/devnet/wallets/carol/secret.key.v0\",\"policy_version\":1,\"rotated\":true,\"suites\":\"1,2\"}"
+}

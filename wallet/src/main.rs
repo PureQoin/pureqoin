@@ -444,7 +444,14 @@ fn job(c: &Client, dir: &Path, j: JobCmd) {
         JobCmd::Work { job, force_result, wait } => {
             let w = load_wallet(dir);
             let jobs = c.get("/v1/jobs").unwrap_or_else(|| die("node unreachable"));
-            let jv = jobs["jobs"].as_array().unwrap().iter().find(|x| x[0].as_str() == Some(job.as_str())).cloned().unwrap_or_else(|| die("job not open"));
+            let found = jobs["jobs"].as_array().unwrap().iter().find(|x| x[0].as_str() == Some(job.as_str())).cloned();
+            let Some(jv) = found else {
+                // Job closed/unknown: with --force-result submit anyway so the
+                // NODE (not this client) demonstrates the rejection.
+                let r = force_result.unwrap_or_else(|| die("job not open"));
+                send(c, &w, Kind::JobClaim, vec![Value::s(&job), codec::strs(&r.split(',').collect::<Vec<_>>())], wait);
+                return;
+            };
             let rec = Job::parse(&client::jv(&jv)).unwrap_or_else(|e| die(e));
             if rec.worker != w.id {
                 eprintln!("warning: this wallet is not the designated worker; the claim will be rejected");
