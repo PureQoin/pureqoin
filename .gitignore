@@ -1,0 +1,9 @@
+/target
+/devnet/
+/run/
+*.key
+*.secret
+*-keys/
+wallet-*/
+/benchmarks/out/tmp/
+.DS_Store
