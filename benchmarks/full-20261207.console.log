@@ -27,3 +27,49 @@ PENDING  fa3a717adcceb01959108514bb49209a7ed708cd54c74b45e0a3846ae4c381a417e4d03
 [11:58:28] creating 800 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
 
 [12:02:28] -- v4-rtt0-loss0 rate 1 TPS for 600 s
+   finalized TPS 1.00  p95 4714 ms  admitted 600/600  stable=True
+
+[12:12:31] -- v4-rtt0-loss0 rate 10 TPS for 600 s
+   finalized TPS 9.94  p95 4896 ms  admitted 6000/6000  stable=True
+
+[12:22:37] -- v4-rtt0-loss0 rate 25 TPS for 600 s
+   finalized TPS 24.89  p95 5377 ms  admitted 15000/15000  stable=False
+
+[12:32:41] -- v4-rtt0-loss0 rate 50 TPS for 600 s
+   finalized TPS 49.66  p95 6507 ms  admitted 30000/30000  stable=False
+
+[12:42:45] -- v4-rtt0-loss0 rate 100 TPS for 600 s
+   finalized TPS 32.28  p95 584707 ms  admitted 60000/60000  stable=False
+
+[12:58:43] == v4-rtt20-loss0: starting nodes
+
+[12:58:51] -- v4-rtt20-loss0 rate 1 TPS for 600 s
+   finalized TPS 1.00  p95 4807 ms  admitted 600/600  stable=True
+
+[13:08:53] -- v4-rtt20-loss0 rate 10 TPS for 600 s
+   finalized TPS 9.94  p95 5035 ms  admitted 6000/6000  stable=False
+
+[13:19:00] -- v4-rtt20-loss0 rate 25 TPS for 600 s
+   finalized TPS 24.25  p95 32273 ms  admitted 15000/15000  stable=False
+
+[13:29:34] -- v4-rtt20-loss0 rate 50 TPS for 600 s
+   finalized TPS 31.73  p95 367362 ms  admitted 30000/30000  stable=False
+
+[13:41:20] -- v4-rtt20-loss0 rate 100 TPS for 600 s
+   finalized TPS 30.71  p95 359674 ms  admitted 26775/60000  stable=False
+
+[13:54:26] == v4-rtt20-loss1: starting nodes
+
+[13:54:35] -- v4-rtt20-loss1 rate 1 TPS for 600 s
+   finalized TPS 1.11  p95 11333 ms  admitted 416/600  stable=False
+
+[14:06:06] -- v4-rtt20-loss1 rate 10 TPS for 600 s
+   finalized TPS 9.61  p95 22919 ms  admitted 6000/6000  stable=False
+
+[14:16:15] -- v4-rtt20-loss1 rate 25 TPS for 600 s
+   finalized TPS 20.71  p95 124735 ms  admitted 15000/15000  stable=False
+
+[14:28:07] -- v4-rtt20-loss1 rate 50 TPS for 600 s
+   finalized TPS 20.38  p95 411498 ms  admitted 23959/30000  stable=False
+
+[14:39:39] -- v4-rtt20-loss1 rate 100 TPS for 600 s

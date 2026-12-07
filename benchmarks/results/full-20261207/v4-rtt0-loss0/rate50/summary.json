@@ -1,0 +1,73 @@
+{
+  "backlog": {
+    "final_mempool": [
+      203,
+      203,
+      0,
+      203
+    ],
+    "mempool_slope_last5min_tx_per_s": 0.22348579162221688
+  },
+  "blocks": {
+    "count": 146,
+    "interval_ms_p50": 4067.0,
+    "interval_ms_p95": 4523.0,
+    "max_txs": 256,
+    "mean_block_bytes": 20529402.698630136
+  },
+  "counts": {
+    "admitted_202": 30000,
+    "finalized": 30000,
+    "finalized_within_5s": 17676,
+    "offered": 30000,
+    "rejected_by_code": {}
+  },
+  "drain_s": 90,
+  "duration_s": 600,
+  "hardware": {
+    "cpu": "Apple M4 Max",
+    "energy": "UNMEASURED: no wall meter; see benchmarks/ENERGY.md model",
+    "mem_bytes": "38654705664",
+    "ncpu": "14",
+    "node_count_physical": 1,
+    "note": "all validator processes on ONE physical machine (virtual nodes, not independent operators)",
+    "openssl": "OpenSSL 3.6.4 25 Aug 2026",
+    "os": "Darwin 25.5.0 arm64",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "kind": "L1 finalized payments",
+  "label": "v4-rtt0-loss0 rate 50",
+  "latency_ms_offer_to_final": {
+    "p50": 4630.0,
+    "p95": 6507.0,
+    "p99": 7272.0,
+    "samples": 30000
+  },
+  "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite SLH-DSA-SHA2-256f sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC",
+  "network_bytes_all_nodes": {
+    "in": 80654048236,
+    "out": 80652375588
+  },
+  "rate_offered_tps": 50.0,
+  "resources": {
+    "cpu_pct_sum_max": 437.90000000000003,
+    "cpu_pct_sum_mean": 198.18833333333336,
+    "rss_bytes_sum_max": 3686711296
+  },
+  "seed": 4050,
+  "senders": 800,
+  "stable_load_criterion": {
+    "backlog_non_increasing": false,
+    "ge_99pct_finalized": true,
+    "p95_lt_5s": false,
+    "pass": false
+  },
+  "storage_growth_bytes": 12766705408,
+  "submit_nodes": 4,
+  "threads": 12,
+  "tps": {
+    "admitted": 50.002583466812446,
+    "finalized_in_window": 49.66423265202035,
+    "offered": 50.002583466812446
+  }
+}
