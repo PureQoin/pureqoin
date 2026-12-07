@@ -94,18 +94,26 @@ impl History for Hist {
 #[test]
 fn fuzz_ledger_state_machine_and_replay() {
     let mut r = Rng(0xfeed_beef_0000_0042);
-    // Genesis with 4 dual validators.
-    let mut vk: Vec<(String, KeySet)> = (0..4).map(|_| (tvk::crypto::random_id(), KeySet::generate(&[Suite::Sha2_256f, Suite::Shake256s]).unwrap())).collect();
+    // Genesis with 4 validators (ML-DSA-87 vote keys, SLH-DSA anchor/account keys).
+    let mut vk: Vec<(String, KeySet, KeySet)> = (0..4)
+        .map(|_| (tvk::crypto::random_id(), KeySet::generate(&[Suite::Sha2_256f, Suite::Shake256s]).unwrap(), KeySet::generate(&[Suite::MlDsa87]).unwrap()))
+        .collect();
     vk.sort_by(|a, b| a.0.cmp(&b.0));
-    let gv = Value::l(vec![Value::s("1"), Value::s("test-fuzz"), Value::l(vk.iter().map(|(i, k)| Value::l(vec![Value::s(i), k.policy().to_value()])).collect())]);
+    let gv = Value::l(vec![
+        Value::s("2"),
+        Value::s("test-fuzz"),
+        Value::u(1_800_000_000_000),
+        Value::l(vec![Value::u(3_600_000), Value::u(600_000), Value::u(600_000)]),
+        Value::l(vk.iter().map(|(i, a, v)| Value::l(vec![Value::s(i), v.policy().to_value(), a.policy().to_value()])).collect()),
+    ]);
     let g = Genesis::parse(&gv).unwrap();
     let chain = g.chain.clone();
     let mut st = g.state();
     let mut parent = g.genesis_block_id();
     let mut hist = Hist(vec![st.clone()]);
     let mut blocks: Vec<Value> = Vec::new();
-    // Users: single-suite accounts (fast signing).
-    let users: Vec<(String, KeySet)> = (0..12).map(|_| (tvk::crypto::random_id(), KeySet::generate(&[Suite::Sha2_256f]).unwrap())).collect();
+    // Users: everyday ML-DSA-44 accounts.
+    let users: Vec<(String, KeySet)> = (0..12).map(|_| (tvk::crypto::random_id(), KeySet::generate(&[Suite::MlDsa44]).unwrap())).collect();
     let mut registered = vec![false; users.len()];
     let (mut ok_txs, mut bad_txs) = (0, 0);
     for round in 0..40 {
@@ -114,7 +122,7 @@ fn fuzz_ledger_state_machine_and_replay() {
         for (ui, (id, k)) in users.iter().enumerate() {
             if !registered[ui] {
                 if r.below(2) == 0 {
-                    let u = Tx::unsigned(Kind::Register, id, 0, h + 5, 0, vec![k.policy().to_value()]);
+                    let u = Tx::unsigned(Kind::Register, id, 0, h + 5, 0, vec![k.policy().to_value(), Value::s("none")]);
                     cands.push(sign_tx(k, &chain, u, Value::empty()).unwrap());
                 }
                 continue;
@@ -140,7 +148,7 @@ fn fuzz_ledger_state_machine_and_replay() {
         // Validators fund users occasionally.
         let vi = (round % 4) as usize;
         let va = &st.accounts[&vk[vi].0];
-        if va.liquid > 10_000_000 {
+        if va.liquid > 10_000_000 && round % 3 == 0 {
             let regd: Vec<&String> = users.iter().zip(&registered).filter(|(_, r)| **r).map(|(u, _)| &u.0).collect();
             if !regd.is_empty() {
                 let to = regd[r.below(regd.len() as u64) as usize];
@@ -149,14 +157,14 @@ fn fuzz_ledger_state_machine_and_replay() {
             }
         }
         let parsed: Vec<Tx> = cands.iter().filter_map(|t| Tx::parse(t, &chain).ok()).collect();
-        let (b, nst) = build_block(&st, &parent, &parsed, &chain, &hist);
+        let (b, nst) = build_block(&st, &parent, &parsed, &g.params, &hist, st.time + 1000, None);
         ok_txs += b.txs.len();
         bad_txs += parsed.len() - b.txs.len();
         // Independent re-validation of the produced block.
-        let again = apply_block(&st, &parent, &Block::parse(&codec::decode(&codec::encode(&b.value)).unwrap(), &chain).unwrap(), &chain, &hist).unwrap();
+        let again = apply_block(&st, &parent, &Block::parse(&codec::decode(&codec::encode(&b.value)).unwrap(), &chain).unwrap(), &g.params, &hist).unwrap();
         assert_eq!(again, nst);
         assert!(nst.supply_ok(), "supply invariant broken at h={}", nst.height);
-        assert_eq!(nst.supply, nst.height * 200_000_000);
+        assert_eq!(nst.supply, nst.height * 1000 * 100_000);
         for (ui, (id, _)) in users.iter().enumerate() {
             registered[ui] = nst.accounts.contains_key(id);
         }
@@ -171,7 +179,7 @@ fn fuzz_ledger_state_machine_and_replay() {
     let mut hist2 = Hist(vec![st2.clone()]);
     for bv in &blocks {
         let b = Block::parse(bv, &chain).unwrap();
-        st2 = apply_block(&st2, &p2, &b, &chain, &hist2).unwrap();
+        st2 = apply_block(&st2, &p2, &b, &g.params, &hist2).unwrap();
         p2 = b.id;
         hist2.0.push(st2.clone());
     }

@@ -1,0 +1,41 @@
+{
+ "alice_address": "tvkt:1ac977df654fcbf38e51fb3cf97e5d1de3505e36e19efdf6b01ad57d924e599ef62d97115ae05124d7bfc71095ea0347633bb3a9a6496b449445e7107f35f015a9bb034d1b50c3bb81744828a0ca6f4b17f15c8b22743b9b99bb6cc2629bd1688fa24b0e06e4711171d042f064cdcd5756314ce520ed75fff683160fa8553d7a:10275dfbec22f2ae9d05263555587f07abd08076bcadccac848d55f867f6cf99:978f5bc8",
+ "alice_balance": "150000000",
+ "anchored": {
+  "finality": "anchored",
+  "height": 5,
+  "txid": "51fbda3144adcd85bd31a3683920d701b58721cd2a16a248b14b56f1a51797cf5722e1c0caa858eb5e0b8c231de94668617bb6afa41f222c49a47756320ab08f36c2ad927785642726fdee52245f579f01d4f14251be128b6a972db316cf21b332fc8c971234808b259a5a91700515dac3e453c7b24b06afab9b442dd49efda4"
+ },
+ "block1_qc": "3 ML-DSA-87 precommits, round 0",
+ "issuance": {
+  "heights": [
+   {
+    "block_time_ms": 1796679191486,
+    "capped_dt_ms": 5547,
+    "height": 1,
+    "supply_atoms": "554700000"
+   },
+   {
+    "block_time_ms": 1796679196519,
+    "capped_dt_ms": 5033,
+    "height": 2,
+    "supply_atoms": "1058000000"
+   },
+   {
+    "block_time_ms": 1796679201540,
+    "capped_dt_ms": 5021,
+    "height": 3,
+    "supply_atoms": "1560100000"
+   }
+  ],
+  "rule": "1 PQN per second of consensus time, max 60 s per block; genesis supply 0"
+ },
+ "payment": {
+  "block_id": "f4e0fad7f8a013ff0e549d4c6228a724182dc0fcfe9d78d55ab99bb8a0b93984d04ffafa92f21a061d76481d1f0a0b1e20055b9dfbdd0a84d00a740a7d7458f21722f526ec350c4f72e77b74c5b57364fb37ee030005a1f18dec353ccb48485e9bdd7837e28022e17abb01d876a341a3834e76364cbaa9ad2420d8fc1b1aa718",
+  "finality": "final",
+  "height": 5,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "51fbda3144adcd85bd31a3683920d701b58721cd2a16a248b14b56f1a51797cf5722e1c0caa858eb5e0b8c231de94668617bb6afa41f222c49a47756320ab08f36c2ad927785642726fdee52245f579f01d4f14251be128b6a972db316cf21b332fc8c971234808b259a5a91700515dac3e453c7b24b06afab9b442dd49efda4"
+ }
+}

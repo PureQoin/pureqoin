@@ -65,7 +65,7 @@ impl Client {
     pub fn next_nonce(&self, id: &str) -> (u64, u64, u64) {
         let a = self.account(id).unwrap_or_else(|| die("sender account not registered/finalized"));
         // Use the canonical account array (INTEROP) so this works against any client:
-        // [id, liquid, bond, nonce, policy_version, policy, exit_height].
+        // [id, liquid, bond, nonce, policy_version, policy, exit_height, recovery, vkeys].
         let acct = tvk::state::Account::parse(&jv(&a["account"])).unwrap_or_else(|e| die(format!("bad account object: {e}")));
         let h = a["height"].as_u64().unwrap_or_else(|| self.status()["height"].as_u64().unwrap());
         (acct.nonce + 1, acct.policy_version, h)
@@ -81,6 +81,20 @@ impl Client {
             }
             Err(e) => die(format!("submit failed: {e}")),
         }
+    }
+
+    /// Wait until a finalized transaction is also covered by an anchor certificate.
+    pub fn wait_anchored(&self, txid: &str, timeout: Duration) -> Option<J> {
+        let t0 = Instant::now();
+        while t0.elapsed() < timeout {
+            if let Some(j) = self.get(&format!("/v1/tx/{txid}")) {
+                if j["finality"] == "anchored" {
+                    return Some(j);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        None
     }
 
     pub fn wait_final(&self, txid: &str, timeout: Duration) -> Option<J> {
@@ -110,7 +124,7 @@ impl Client {
             match self.wait_final(&txid, Duration::from_secs(600)) {
                 Some(f) => {
                     let n = f["qc"].as_array().map(|a| a.len()).unwrap_or(0);
-                    println!("{}", serde_json::json!({"txid": txid, "status": "FINALIZED", "height": f["height"], "block_id": f["block_id"], "qc_signatures": n}));
+                    println!("{}", serde_json::json!({"txid": txid, "status": "FINALIZED", "finality": f["finality"], "height": f["height"], "block_id": f["block_id"], "qc_signatures": n}));
                 }
                 None => {
                     println!("{}", serde_json::json!({"txid": txid, "status": "PENDING", "note": "not finalized within timeout"}));
@@ -133,9 +147,10 @@ impl Client {
             let v = Value::l(vec![jv(&b["block"]), jv(&b["qc"])]);
             tvk::keyfile::write_line(&out.join(format!("blocks/{h:08}.tvk")), &v, false).unwrap();
         }
-        for h in [0, 1, 4, tip] {
-            if let Some(s) = self.get(&format!("/v1/state/{h}")) {
-                tvk::keyfile::write_line(&out.join(format!("states/{h:08}.tvk")), &jv(&s["state"]), false).unwrap();
+        // Nodes keep periodic snapshots only; the full state is exported at the tip.
+        if let Some(s) = self.get(&format!("/v1/state/{tip}")) {
+            if s.get("state").is_some() {
+                tvk::keyfile::write_line(&out.join(format!("states/{tip:08}.tvk")), &jv(&s["state"]), false).unwrap();
             }
         }
         println!("{}", serde_json::json!({"exported_blocks": tip, "dir": out}));

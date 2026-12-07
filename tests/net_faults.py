@@ -18,7 +18,7 @@ def E(x):
 
 
 def frame(chain, kind, payload):
-    b = E(["TVK1", chain, kind, payload])
+    b = E(["TVK2", chain, kind, payload])
     return struct.pack(">I", len(b)) + b
 
 
@@ -67,7 +67,7 @@ def case_malformed(addr, base):
     s.sendall(b"\x00\x00\x00\x05hello")  # not canonical JSON
     res["garbage_frame_disconnect"] = closed(s)
     s = connect(addr, chain, hello=False)
-    body = b'[ "TVK1","%s","hello",["1","%s","%s"]]' % (chain.encode(), os.urandom(32).hex().encode(), os.urandom(32).hex().encode())
+    body = b'[ "TVK2","%s","hello",["1","%s","%s"]]' % (chain.encode(), os.urandom(32).hex().encode(), os.urandom(32).hex().encode())
     s.sendall(struct.pack(">I", len(body)) + body)  # whitespace => non-canonical
     res["noncanonical_disconnect"] = closed(s)
     s = connect(addr, chain, hello=False)
@@ -114,7 +114,7 @@ def case_forged_qc(addr, base, src_base):
     res["duplicate_signer_rejected"] = api(base, "/v1/status")[1]["height"] == h
     # 4) Tampered block (other block id) with the genuine QC.
     tb = json.loads(json.dumps(B))
-    tb[0][8] = str(int(tb[0][8]) + 1)  # issuance + 1
+    tb[0][9] = str(int(tb[0][9]) + 1)  # issuance + 1 (TVK/2 header index 9)
     s.sendall(frame(chain, "commit", [tb, QC]))
     time.sleep(1.5)
     res["qc_for_other_block_rejected"] = api(base, "/v1/status")[1]["height"] == h
@@ -138,7 +138,7 @@ def case_equivocate(addr, base, votes_file):
     chain = api(base, "/v1/status")[1]["chain"]
     lines = [json.loads(l) for l in open(votes_file).read().splitlines() if l.strip()]
     s = connect(addr, chain)
-    time.sleep(0.5)
+    time.sleep(0.05)
     for v in lines:
         s.sendall(frame(chain, "vote", v))
     time.sleep(2)
@@ -154,13 +154,17 @@ def case_bad_txs(addr, base):
     res["non_canonical_400"] = post(b'[ ["1"] ]') == 400
     res["number_not_string_400"] = post(b'[["1","pay",1]]') == 400
     sender = "ab" * 32
-    U = ["1", "pay", sender, "1", str(h + 5), "0", "1000", ["cd" * 32, "18446744073709551616"]]
+    U = ["2", "pay", sender, "1", str(h + 5), "0", "1000", ["cd" * 32, "18446744073709551616"]]
     res["overflow_amount_400"] = post(E([U, [["1", "00" * 49856]], []])) == 400
-    U2 = ["1", "pay", sender, "1", str(h + 5), "0", "1000", ["cd" * 32, "5"]]
-    res["unknown_suite_400"] = post(E([U2, [["3", "00" * 64]], []])) == 400
+    U2 = ["2", "pay", sender, "1", str(h + 5), "0", "1000", ["cd" * 32, "5"]]
+    res["unknown_suite_400"] = post(E([U2, [["6", "00" * 64]], []])) == 400
+    res["short_ml_dsa_signature_400"] = post(E([U2, [["3", "00" * 2419]], []])) == 400
+    res["tvk1_version_400"] = post(E([["1"] + U2[1:], [["3", "00" * 2420]], []])) == 400
+    reg = ["2", "register", sender, "0", str(h + 5), "0", "0", [[["3", "00" * 1312], ["5", "00" * 2592]], "none"]]
+    res["two_lattice_suites_policy_400"] = post(E([reg, [["3", "00" * 2420], ["5", "00" * 4627]], []])) == 400
     res["duplicate_signatures_400"] = post(E([U2, [["1", "00" * 49856], ["1", "00" * 49856]], []])) == 400
     res["short_signature_400"] = post(E([U2, [["1", "00" * 100]], []])) == 400
-    res["unknown_tx_type_400"] = post(E([["1", "mint", sender, "1", str(h + 5), "0", "1000", []], [["1", "00" * 49856]], []])) == 400
+    res["unknown_tx_type_400"] = post(E([["2", "mint", sender, "1", str(h + 5), "0", "1000", []], [["1", "00" * 49856]], []])) == 400
     res["ok"] = all(res.values())
     return res
 

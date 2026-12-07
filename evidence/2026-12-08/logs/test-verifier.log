@@ -1,0 +1,87 @@
+test_decode_rejects (__main__.TestCodec.test_decode_rejects) ... ok
+test_decode_roundtrip (__main__.TestCodec.test_decode_roundtrip) ... ok
+test_depth_limit (__main__.TestCodec.test_depth_limit) ... ok
+test_domain_tag (__main__.TestCodec.test_domain_tag) ... ok
+test_encode_matches_json_dumps (__main__.TestCodec.test_encode_matches_json_dumps) ... ok
+test_integer_schema (__main__.TestCodec.test_integer_schema) ... ok
+test_issuance_t5 (__main__.TestCodec.test_issuance_t5) ... ok
+test_policy_rules (__main__.TestCodec.test_policy_rules) ... ok
+test_sat_v1 (__main__.TestCodec.test_sat_v1) ... ok
+test_spec_vectors (__main__.TestCodec.test_spec_vectors) ... ok
+test_anchors_and_txs (__main__.TestFixture.test_anchors_and_txs) ... ok
+test_cli (__main__.TestFixture.test_cli) ... ok
+test_informative_states_agree (__main__.TestFixture.test_informative_states_agree) ... ok
+test_supply_is_sum_of_time_issuance (__main__.TestFixture.test_supply_is_sum_of_time_issuance) ... ok
+test_tip_root_supply (__main__.TestFixture.test_tip_root_supply) ... ok
+test_replay (__main__.TestFixtureFull.test_replay) ... ok
+test_tamper_late_block (__main__.TestFixtureFull.test_tamper_late_block) ... ok
+test_anchor_cert_wrong_target (__main__.TestFixtureNegative.test_anchor_cert_wrong_target) ... ok
+test_bad_anchor_cert (__main__.TestFixtureNegative.test_bad_anchor_cert) ... ok
+test_baseline_prefix_ok (__main__.TestFixtureNegative.test_baseline_prefix_ok) ... ok
+test_block_sequence_gap (__main__.TestFixtureNegative.test_block_sequence_gap) ... ok
+test_cli_exit_code_on_failure (__main__.TestFixtureNegative.test_cli_exit_code_on_failure) ... ok
+test_genesis_variants (__main__.TestFixtureNegative.test_genesis_variants) ... ok
+test_noncanonical (__main__.TestFixtureNegative.test_noncanonical) ... ok
+test_qc_below_quorum (__main__.TestFixtureNegative.test_qc_below_quorum) ... ok
+test_qc_duplicated_signer (__main__.TestFixtureNegative.test_qc_duplicated_signer) ... ok
+test_qc_flipped_signature (__main__.TestFixtureNegative.test_qc_flipped_signature) ... ok
+test_qc_from_other_block (__main__.TestFixtureNegative.test_qc_from_other_block) ... ok
+test_tampered_pay_amount (__main__.TestFixtureNegative.test_tampered_pay_amount) ... ok
+test_time_not_increasing (__main__.TestFixtureNegative.test_time_not_increasing) ... ok
+test_wrong_issuance (__main__.TestFixtureNegative.test_wrong_issuance) ... ok
+test_wrong_old_root (__main__.TestFixtureNegative.test_wrong_old_root) ... ok
+test_wrong_proposer_and_set_root (__main__.TestFixtureNegative.test_wrong_proposer_and_set_root) ... ok
+test_wrong_root (__main__.TestFixtureNegative.test_wrong_root) ... ok
+test_replay (__main__.TestFixtureSunset.test_replay) ... FAIL
+test_vote_key_qc_after_sunset_rejected (__main__.TestFixtureSunset.test_vote_key_qc_after_sunset_rejected) ... ok
+test_ml_dsa_acvp (__main__.TestKat.test_ml_dsa_acvp) ... ok
+test_only_registry_algorithms (__main__.TestKat.test_only_registry_algorithms) ... ok
+test_sign_verify_roundtrip_all_suites (__main__.TestKat.test_sign_verify_roundtrip_all_suites) ... ok
+test_slh_dsa_acvp (__main__.TestKat.test_slh_dsa_acvp) ... ok
+test_exit_release (__main__.TestStateUnits.test_exit_release) ... ok
+test_membership_liveness (__main__.TestStateUnits.test_membership_liveness) ... ok
+test_settle_lock_directions (__main__.TestStateUnits.test_settle_lock_directions) ... ok
+test_sunset_cannot_kill_both_hash_suites (__main__.TestStateUnits.test_sunset_cannot_kill_both_hash_suites) ... ok
+test_all_tx_kinds_exercised (__main__.TestSynthetic.test_all_tx_kinds_exercised) ... ok
+test_anchor (__main__.TestSynthetic.test_anchor) ... ok
+test_channels (__main__.TestSynthetic.test_channels) ... ok
+test_export_replays_and_cli (__main__.TestSynthetic.test_export_replays_and_cli) ... ok
+test_jobs (__main__.TestSynthetic.test_jobs) ... ok
+test_registration_and_recovery_fields (__main__.TestSynthetic.test_registration_and_recovery_fields) ... ok
+test_stake_transition_and_evidence (__main__.TestSynthetic.test_stake_transition_and_evidence) ... ok
+test_sunset_fallback (__main__.TestSynthetic.test_sunset_fallback) ... ok
+test_supply_equals_time_issuance (__main__.TestSynthetic.test_supply_equals_time_issuance) ... ok
+test_bad_anchor_certs (__main__.TestSyntheticNegative.test_bad_anchor_certs) ... ok
+test_channel_rules (__main__.TestSyntheticNegative.test_channel_rules) ... ok
+test_duplicate_sender (__main__.TestSyntheticNegative.test_duplicate_sender) ... ok
+test_evidence_rules (__main__.TestSyntheticNegative.test_evidence_rules) ... ok
+test_job_rules (__main__.TestSyntheticNegative.test_job_rules) ... ok
+test_qc_below_quorum_and_unknown_signer (__main__.TestSyntheticNegative.test_qc_below_quorum_and_unknown_signer) ... ok
+test_qc_modified_signature (__main__.TestSyntheticNegative.test_qc_modified_signature) ... ok
+test_recovery_rules (__main__.TestSyntheticNegative.test_recovery_rules) ... ok
+test_register_limit (__main__.TestSyntheticNegative.test_register_limit) ... ok
+test_register_rules (__main__.TestSyntheticNegative.test_register_rules) ... ok
+test_reordered_txs (__main__.TestSyntheticNegative.test_reordered_txs) ... ok
+test_rotate_rules (__main__.TestSyntheticNegative.test_rotate_rules) ... ok
+test_sunset_rules (__main__.TestSyntheticNegative.test_sunset_rules) ... ok
+test_sunset_suite_vote (__main__.TestSyntheticNegative.test_sunset_suite_vote) ... ok
+test_tx_common_rules (__main__.TestSyntheticNegative.test_tx_common_rules) ... ok
+test_tx_size_limits (__main__.TestSyntheticNegative.test_tx_size_limits) ... ok
+test_validator_keys_and_bond_rules (__main__.TestSyntheticNegative.test_validator_keys_and_bond_rules) ... ok
+test_wrong_root_issuance_time (__main__.TestSyntheticNegative.test_wrong_root_issuance_time) ... ok
+
+======================================================================
+FAIL: test_replay (__main__.TestFixtureSunset.test_replay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Documents/kratt/pureqoin/pureqoin/verifier/test_verifier.py", line 799, in test_replay
+    self.assertEqual(suites, {16: {("5",)}, 17: {("1", "2")}})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {16: {('1', '2')}, 17: {('1', '2')}} != {16: {('5',)}, 17: {('1', '2')}}
+- {16: {('1', '2')}, 17: {('1', '2')}}
++ {16: {('5',)}, 17: {('1', '2')}}
+
+----------------------------------------------------------------------
+Ran 71 tests in 39.909s
+
+FAILED (failures=1)

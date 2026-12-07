@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PureQoin Explorer — TVK/1 testnet</title>
+<title>PureQoin Explorer — TVK/2 testnet</title>
 <style>
   :root { --bg:#0f1419; --panel:#161d26; --line:#253040; --fg:#dde6ef; --dim:#8a9aab; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --acc:#58a6ff; }
   * { box-sizing: border-box; }
@@ -34,10 +34,10 @@
 <body>
 <header>
   <h1>PureQoin <span class="mono" style="color:var(--dim)">PQN</span></h1>
-  <span class="tag">TVK/1 · test network only</span>
+  <span class="tag">TVK/2 · test network only</span>
   <span class="tag" id="mode">—</span>
   <span class="tag" id="health">connecting…</span>
-  <span class="note" style="margin-left:auto">Read-only explorer of the local node. Balances shown are <b>finalized</b> (BFT quorum certificate). Admitted transactions are shown as <b>pending</b>, never as settled.</span>
+  <span class="note" style="margin-left:auto">Read-only explorer of the local node. Balances shown are <b>final</b> (ML-DSA quorum certificate); blocks up to the anchored height are also <b>anchored</b> (SLH-DSA certificate). Admitted transactions are shown as <b>pending</b>, never as settled.</span>
 </header>
 <main>
   <section class="full">
@@ -45,6 +45,7 @@
     <div class="stats">
       <div class="stat"><div class="k">Finalized height</div><div class="v" id="height">—</div></div>
       <div class="stat"><div class="k">Supply (minted, finalized)</div><div class="v" id="supply">—</div></div>
+      <div class="stat"><div class="k">Anchored height (hash-based)</div><div class="v" id="anch">—</div></div>
       <div class="stat"><div class="k">Contribution pool</div><div class="v" id="pool">—</div></div>
       <div class="stat"><div class="k">Peers · mempool (pending)</div><div class="v" id="peers">—</div></div>
     </div>
@@ -53,14 +54,14 @@
 
   <section>
     <h2>Recent finalized blocks</h2>
-    <table><thead><tr><th>Height</th><th>Txs</th><th>Issuance</th><th>Reward recipient</th><th>QC (round · signers)</th><th>Size</th></tr></thead><tbody id="blocks"></tbody></table>
+    <table><thead><tr><th>Height</th><th>Txs</th><th>Issuance</th><th>Reward recipient</th><th>QC (round · signers)</th><th>Anchor cert</th><th>Size</th></tr></thead><tbody id="blocks"></tbody></table>
   </section>
 
   <section>
     <h2>Validators (active set)</h2>
     <table><thead><tr><th>Account</th><th>Weight</th><th>Policy</th></tr></thead><tbody id="vals"></tbody></table>
     <h2 style="margin-top:16px">Open useful-work jobs</h2>
-    <table><thead><tr><th>Job</th><th>Worker</th><th>Deadline</th><th>Reward + match</th><th>Rows</th></tr></thead><tbody id="jobs"></tbody></table>
+    <table><thead><tr><th>Job</th><th>Worker</th><th>Deadline (ms)</th><th>Reward + match</th><th>Task · status</th></tr></thead><tbody id="jobs"></tbody></table>
   </section>
 
   <section>
@@ -92,19 +93,21 @@ async function refresh() {
     $('height').textContent = s.height;
     $('supply').textContent = fmt(s.supply);
     $('pool').textContent = fmt(s.pool);
+    $('anch').textContent = s.anchored_height + (s.sunset && s.sunset.length ? ` · sunset ${s.sunset.join(',')}` : '');
     $('peers').textContent = `${s.peer_count} · ${s.mempool}`;
     $('mode').textContent = `mode: ${s.mode}`;
-    $('chain').textContent = `chain ${s.chain.slice(0,32)}…  root ${s.root.slice(0,24)}… (SHA-512 ‖ SHA3-512)`;
+    $('chain').textContent = `chain ${s.chain.slice(0,32)}…  root ${s.root.slice(0,24)}… (SHA-512 ‖ SHA3-512)  time ${new Date(Number(s.time)).toISOString()}`;
     const age = s.last_commit_ms ? (Date.now() - s.last_commit_ms)/1000 : 0;
     const h = $('health');
     if (s.halted) { h.textContent = 'HALTED: ' + s.halted; h.className = 'tag bad'; }
-    else if (age > 30) { h.textContent = `no finality for ${age.toFixed(0)} s`; h.className = 'tag warn'; }
+    else if (age > 75) { h.textContent = `no finality for ${age.toFixed(0)} s`; h.className = 'tag warn'; }
     else { h.textContent = `finalizing · round ${s.round}`; h.className = 'tag ok'; }
-    $('vals').innerHTML = s.validators.map(v => `<tr><td class="mono">${short(v[0],16)}</td><td>${v[1]}</td><td>${v[2].map(p=>p[0]==='1'?'SHA2-256f':'SHAKE-256s').join(' + ')}</td></tr>`).join('');
+    const SN = {'1':'SLH-DSA-SHA2-256f','2':'SLH-DSA-SHAKE-256s','3':'ML-DSA-44','4':'ML-DSA-65','5':'ML-DSA-87'};
+    $('vals').innerHTML = s.validators.map(v => `<tr><td class="mono">${short(v[0],16)}</td><td>${v[1]}</td><td>vote ${v[2].map(p=>SN[p[0]]).join(' + ')} · anchor ${v[3].map(p=>SN[p[0]]).join(' + ')}</td></tr>`).join('');
     const b = await j('/v1/blocks?limit=12');
-    $('blocks').innerHTML = b.map(x => `<tr><td><a href="#" onclick="show(${x.height});return false">${x.height}</a></td><td>${x.txs}</td><td>${fmt(x.issuance)}</td><td class="mono">${short(x.proposer)}</td><td>r${x.qc_round} · ${x.qc_signers.length}</td><td>${(x.block_bytes/1024).toFixed(0)}K+${(x.qc_bytes/1024).toFixed(0)}K</td></tr>`).join('');
+    $('blocks').innerHTML = b.map(x => `<tr><td><a href="#" onclick="show(${x.height});return false">${x.height}</a></td><td>${x.txs}</td><td>${fmt(x.issuance)}</td><td class="mono">${short(x.proposer)}</td><td>r${x.qc_round} · ${x.qc_signers.length}</td><td>${x.anchor_cert ? 'yes' : ''}</td><td>${(x.block_bytes/1024).toFixed(0)}K+${(x.qc_bytes/1024).toFixed(0)}K</td></tr>`).join('');
     const jb = await j('/v1/jobs');
-    $('jobs').innerHTML = jb.jobs.length ? jb.jobs.map(x => `<tr><td class="mono">${short(x[0])}</td><td class="mono">${short(x[2])}</td><td>${x[3]}</td><td>${fmt(BigInt(x[4])+BigInt(x[5]))}</td><td>${x[6].length}</td></tr>`).join('') : '<tr><td colspan=5 class="note">none</td></tr>';
+    $('jobs').innerHTML = jb.jobs.length ? jb.jobs.map(x => `<tr><td class="mono">${short(x[0])}</td><td class="mono">${short(x[2])}</td><td>${x[3]}</td><td>${fmt(BigInt(x[4])+BigInt(x[5]))}</td><td>${x[6][0]} · ${x[7]}</td></tr>`).join('') : '<tr><td colspan=5 class="note">none</td></tr>';
   } catch (e) { $('health').textContent = 'node unreachable'; $('health').className = 'tag bad'; }
 }
 async function show(h) { $('q').value = h; lookup(); }

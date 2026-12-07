@@ -1,0 +1,100 @@
+   Compiling pqn-bench v0.1.0 (~/Documents/kratt/pureqoin/pureqoin/benchmarks/loadgen)
+   Compiling pqn-worker v0.1.0 (~/Documents/kratt/pureqoin/pureqoin/worker)
+   Compiling tvk v0.1.0 (~/Documents/kratt/pureqoin/pureqoin/core)
+   Compiling pqn-wallet v0.1.0 (~/Documents/kratt/pureqoin/pureqoin/wallet)
+   Compiling pqn-node v0.1.0 (~/Documents/kratt/pureqoin/pureqoin/node)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1.99s
+     Running unittests src/main.rs (target/release/build/pqn-bench/56dcc1c5d3349f48/out/pqn_bench-56dcc1c5d3349f48)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/build/pqn-node/ffe78e8443f1d802/out/pqn_node-ffe78e8443f1d802)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/build/pqn-wallet/dcc4e0d7926ca2ab/out/pqn-dcc4e0d7926ca2ab)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/build/pqn-worker/7f6f8fdb5528abec/out/pqn_worker-7f6f8fdb5528abec)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/release/build/tvk/6454067cc9b8853d/out/tvk-6454067cc9b8853d)
+
+running 14 tests
+test codec::tests::depth_limit ... ok
+test codec::tests::encoded_len_matches ... ok
+test codec::tests::integers ... ok
+test codec::tests::hex_rules ... ok
+test codec::tests::spec_vector_canonical_bytes ... ok
+test codec::tests::rejects_noncanonical ... ok
+test codec::tests::spec_vector_empty_state_hash ... ok
+test crypto::tests::openssl_ok ... ok
+test codec::tests::spec_vector_txs_hash ... ok
+test state::tests::sat_assignment_checks ... ok
+test state::tests::task_round_trip ... ok
+test sat::tests::walksat_solves_planted ... ok
+test crypto::tests::policy_and_witness ... ok
+test crypto::tests::sign_verify_both_suites ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/consensus_model.rs (target/release/build/tvk/59e53efbae2dc345/out/consensus_model-59e53efbae2dc345)
+
+running 6 tests
+test debug_one ... ignored
+test quorum_arithmetic ... ok
+test two_of_four_crashed_no_quorum ... ok
+test partition_2_2_no_finality_until_heal ... ok
+test model_fault_free_liveness ... ok
+test model_adversarial_safety_and_eventual_liveness ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 38.66s
+
+     Running tests/fuzz.rs (target/release/build/tvk/5f5a48117d765f0c/out/fuzz-5f5a48117d765f0c)
+
+running 2 tests
+test fuzz_codec_mutations ... ok
+test fuzz_ledger_state_machine_and_replay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.87s
+
+     Running tests/kat.rs (target/release/build/tvk/4a652937866417fb/out/kat-4a652937866417fb)
+
+running 3 tests
+test acvp_ml_dsa ... ok
+test timing_report ... ok
+test acvp_slh_dsa ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.37s
+
+     Running tests/ledger.rs (target/release/build/tvk/849d0a8c33b2a761/out/ledger-849d0a8c33b2a761)
+
+running 9 tests
+test issuance_follows_consensus_time ... ok
+test halving_by_time ... ok
+test hash_locked_channels ... ok
+test useful_work_sum_sat_and_inference ... ok
+test everyday_ml_dsa_payments_and_policy_rules ... ok
+test rotate_recover_and_recovery_commitments ... ok
+test anchors_certify_the_chain_with_hash_signatures ... ok
+test stake_transition_with_validator_keys_and_slashing ... ok
+test sunset_freezes_lattice_only_policies_and_votes_fall_back ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.67s
+
+   Doc-tests tvk
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,51 @@
+
+[1;36m== fresh fault-test network[0m
+
+[1;36m== 1. one validator unavailable (v3 stopped): 3 of 4 must keep finalizing[0m
+  -> one_down_new_blocks_15s: 6
+
+[1;36m== 2. two validators unavailable (v2,v3 stopped): no quorum, no finality[0m
+  -> two_down_new_blocks_15s: 0
+
+[1;36m== 5a. restart v2,v3: they sync and finality resumes[0m
+  -> after_restart_new_blocks_15s: 7
+  -> v2_height_after_restart: 22
+  -> v3_height_after_restart: 22
+
+[1;36m== 3. 2/2 partition (v0,v1 | v2,v3): no finality on either side[0m
+  -> partition_side_a_new_blocks_15s: 0
+  -> partition_side_b_new_blocks: 0
+
+[1;36m== 3b. heal partition: finality resumes; all nodes agree on block ids[0m
+  -> healed_new_blocks_15s: 8
+  -> healed_distinct_block_ids_at_same_height: 1
+
+[1;36m== 4. crash (SIGKILL) v1 mid-height, restart from persisted vote state[0m
+  -> crash_restart_v1_new_blocks_12s: 6
+  -> equivocations_detected_after_crash: 0
+[1796679468.075] restoring consensus state h=23 r=0 step=Prevote locked=None
+
+[1;36m== 6. late join: non-validator full node with a fresh data dir replays from genesis[0m
+  -> late_join_synced_to: 46
+  -> late_join_root_matches: true
+
+[1;36m== 7. forged QCs / tampered block / missing block against a fresh peerless node[0m
+{"case": "forged_qc", "target_height_before": 0, "two_of_four_rejected": true, "corrupt_signature_rejected": true, "duplicate_signer_rejected": true, "qc_for_other_block_rejected": true, "future_block_not_applied": true, "genuine_accepted": true, "ok": true}
+  -> forged_qc: {"case": "forged_qc", "target_height_before": 0, "two_of_four_rejected": true, "corrupt_signature_rejected": true, "duplicate_signer_rejected": true, "qc_for_other_block_rejected": true, "future_block_not_applied": true, "genuine_accepted": true, "ok": true}
+
+[1;36m== 8. malformed, oversize, zero-length, wrong-chain and pre-hello frames[0m
+{"case": "malformed", "garbage_frame_disconnect": true, "noncanonical_disconnect": true, "oversize_disconnect": true, "zero_length_disconnect": true, "wrong_chain_disconnect": true, "no_hello_disconnect": true, "node_healthy_after": true, "ok": true}
+  -> malformed_frames: {"case": "malformed", "garbage_frame_disconnect": true, "noncanonical_disconnect": true, "oversize_disconnect": true, "zero_length_disconnect": true, "wrong_chain_disconnect": true, "no_hello_disconnect": true, "node_healthy_after": true, "ok": true}
+
+[1;36m== 10. malformed / overflow / unknown-suite / duplicate-signature transactions[0m
+{"case": "bad_txs", "non_canonical_400": true, "number_not_string_400": true, "overflow_amount_400": true, "unknown_suite_400": true, "short_ml_dsa_signature_400": true, "tvk1_version_400": true, "two_lattice_suites_policy_400": true, "duplicate_signatures_400": true, "short_signature_400": true, "unknown_tx_type_400": true, "ok": true}
+  -> bad_txs: {"case": "bad_txs", "non_canonical_400": true, "number_not_string_400": true, "overflow_amount_400": true, "unknown_suite_400": true, "short_ml_dsa_signature_400": true, "tvk1_version_400": true, "two_lattice_suites_policy_400": true, "duplicate_signatures_400": true, "short_signature_400": true, "unknown_tx_type_400": true, "ok": true}
+
+[1;36m== 9. equivocation: v3 signs two conflicting prevotes for the current height[0m
+[1796679531.715] EQUIVOCATION detected: validator f197a757c0e8.. h=54 r=7 prevote
+  -> equivocation_detected: "[1796679531.715] EQUIVOCATION detected: validator f197a757c0e8.. h=54 r=7 prevote"
+equivocation-f197a757c0e88cbe-54-7-prevote.tvk
+  -> evidence_offences_in_state: 1
+  -> final_heights: "56 56 56 56 "
+
+[1;36m== faults OK[0m

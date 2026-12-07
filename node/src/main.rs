@@ -1,4 +1,4 @@
-//! pqn-node: PureQoin TVK/1 full node / validator.
+//! pqn-node: PureQoin TVK/2 full node / validator.
 
 mod api;
 mod mempool;
@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use tvk::state::Genesis;
 
 #[derive(Parser)]
-#[command(name = "pqn-node", about = "PureQoin (PQN) TVK/1 node — test networks only")]
+#[command(name = "pqn-node", about = "PureQoin (PQN) TVK/2 node — test networks only")]
 struct Args {
     /// Genesis manifest (canonical bytes).
     #[arg(long)]
@@ -36,9 +36,12 @@ struct Args {
     /// Serve the static explorer from this directory.
     #[arg(long)]
     explorer: Option<PathBuf>,
-    /// Local block pacing (ms after commit before round 0). Not a consensus rule.
-    #[arg(long, default_value_t = 2000)]
-    pacing_ms: u64,
+    /// Minimum gap after a local commit before the next round 0 (ms). Not a consensus rule.
+    #[arg(long, default_value_t = 500)]
+    min_block_ms: u64,
+    /// Heartbeat: produce a block after this long even without transactions (ms).
+    #[arg(long, default_value_t = 30_000)]
+    heartbeat_ms: u64,
     /// Do not relay gossip (full-mesh benchmark topologies).
     #[arg(long)]
     no_relay: bool,
@@ -61,11 +64,11 @@ async fn main() {
     let g = Genesis::from_bytes(&gb).expect("invalid genesis manifest");
     let me = a.key.as_ref().map(|k| tvk::keyfile::Identity::load(k).expect("load key"));
     if let Some(m) = &me {
-        if !g.validators.iter().any(|(id, _)| *id == m.id) {
+        if !g.validators.iter().any(|(id, _, _)| *id == m.id) {
             node::log("note: key is not a genesis validator (will vote only if admitted to the active set)");
         }
     }
-    node::log(&format!("PureQoin TVK/1 node; OpenSSL {}; chain {}..; label {}", tvk::crypto::openssl_version(), &g.chain[..16], g.label));
+    node::log(&format!("PureQoin TVK/2 node; OpenSSL {}; chain {}..; label {}", tvk::crypto::openssl_version(), &g.chain[..16], g.label));
     let (tx, mut rx) = mpsc::channel::<node::Ev>(8192);
     let (ntx, mut nrx) = mpsc::channel(4096);
     let mut net = p2p::Net::new(g.chain.clone(), ntx);
@@ -76,7 +79,7 @@ async fn main() {
     }
     let store = store::Store::open(&a.data).expect("open store");
     let shared = Arc::new(RwLock::new(node::Shared::default()));
-    let cfg = node::Config { data: a.data.clone(), pacing_ms: a.pacing_ms, relay: !a.no_relay };
+    let cfg = node::Config { data: a.data.clone(), min_block_ms: a.min_block_ms, heartbeat_ms: a.heartbeat_ms, relay: !a.no_relay };
     let mut n = node::Node::new(&g, me, net.clone(), store, cfg, shared.clone(), tx.clone());
 
     tokio::spawn(net.clone().listen(a.listen.clone()));

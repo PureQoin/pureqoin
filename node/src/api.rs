@@ -1,4 +1,4 @@
-//! Local read API (TVK/1 §10; not consensus). Binds localhost by default.
+//! Local read API (TVK/2 §10; not consensus). Binds localhost by default.
 //! Canonical objects are returned as JSON arrays inside small JSON wrappers.
 //! No admin endpoints, no secrets.
 
@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use tokio::sync::{mpsc, oneshot};
+use crate::store::unpack;
 use tvk::codec::{self, Value};
 
 #[derive(Clone)]
@@ -82,7 +83,12 @@ async fn status(AxState(api): AxState<Api>) -> Response {
         "bytes_in": s.bytes_in,
         "bytes_out": s.bytes_out,
         "display": {"name": "PureQoin", "ticker": "PQN", "supply": tvk::state::fmt_pqn(st.supply)},
-        "finality": "finalized (BFT quorum certificate)"
+        "time": st.time.to_string(),
+        "anchored_height": st.anchor.last_height,
+        "anchor_pending": st.anchor.pending.as_ref().map(|p| p.0),
+        "sunset": st.sunset.iter().map(|x| x.id()).collect::<Vec<_>>(),
+        "protocol": "TVK/2",
+        "finality": "final = ML-DSA quorum certificate; anchored = SLH-DSA anchor certificate (hash-based)"
     }))
 }
 
@@ -99,6 +105,10 @@ async fn account(AxState(api): AxState<Api>, Path(id): Path<String>) -> Response
             "nonce": a.nonce.to_string(),
             "policy_version": a.policy_version.to_string(),
             "exit_height": a.exit_height.to_string(),
+            "recovery": a.recovery,
+            "suites": a.policy.suites().iter().map(|x| x.display()).collect::<Vec<_>>(),
+            "policy_live": a.policy.live(&st.sunset),
+            "validator_keys": a.vkeys.is_some(),
             "address": tvk::state::address(&s.chain, &a.id),
             "display_liquid": tvk::state::fmt_pqn(a.liquid),
             "validator": st.validator(&id).is_some(),
@@ -114,12 +124,13 @@ fn ro_db(api: &Api) -> rusqlite::Result<rusqlite::Connection> {
 }
 
 async fn block(AxState(api): AxState<Api>, Path(height): Path<u64>) -> Response {
+    let api_c = api.clone();
     let r = tokio::task::spawn_blocking(move || -> rusqlite::Result<Option<(String, Vec<u8>, Vec<u8>, i64, String)>> {
         let c = ro_db(&api)?;
-        let mut st = c.prepare("SELECT b.id, b.block, b.qc, b.ts_ms, s.root FROM blocks b JOIN states s ON s.height=b.height WHERE b.height=?1")?;
+        let mut st = c.prepare("SELECT b.id, b.block, b.qc, b.ts_ms, m.root FROM blocks b JOIN meta m ON m.height=b.height WHERE b.height=?1")?;
         let mut rows = st.query([height as i64])?;
         Ok(match rows.next()? {
-            Some(r) => Some((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            Some(r) => Some((r.get(0)?, unpack(&r.get::<_, Vec<u8>>(1)?), unpack(&r.get::<_, Vec<u8>>(2)?), r.get(3)?, r.get(4)?)),
             None => None,
         })
     })
@@ -129,7 +140,8 @@ async fn block(AxState(api): AxState<Api>, Path(height): Path<u64>) -> Response 
         Ok(Some((id, b, q, ts, root))) => {
             let bv = codec::decode(&b).unwrap();
             let qv = codec::decode(&q).unwrap();
-            ok(json!({ "height": height, "block_id": id, "state_root": root, "ts_ms": ts, "status": "finalized", "block": vj(&bv), "qc": vj(&qv) }))
+            let anchored = snapshot(&api_c).state.map(|st| height <= st.anchor.last_height).unwrap_or(false);
+            ok(json!({ "height": height, "block_id": id, "state_root": root, "ts_ms": ts, "status": "finalized", "finality": if anchored { "anchored" } else { "final" }, "block": vj(&bv), "qc": vj(&qv) }))
         }
         Ok(None) => err(StatusCode::NOT_FOUND, "no such block"),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
@@ -143,8 +155,8 @@ async fn blocks(AxState(api): AxState<Api>, Query(q): Query<HashMap<String, Stri
         let c = ro_db(&api)?;
         let mut st = c.prepare("SELECT height, id, block, qc, ts_ms FROM blocks ORDER BY height DESC LIMIT ?1")?;
         let rows = st.query_map([limit], |r| {
-            let b: Vec<u8> = r.get(2)?;
-            let q: Vec<u8> = r.get(3)?;
+            let (bz, qz): (Vec<u8>, Vec<u8>) = (r.get(2)?, r.get(3)?);
+            let (b, q) = (unpack(&bz), unpack(&qz));
             let bv = codec::decode(&b).unwrap();
             let hdr = bv.as_list().unwrap()[0].as_list().unwrap().to_vec();
             let ntx = bv.as_list().unwrap()[1].as_list().unwrap().len();
@@ -153,9 +165,10 @@ async fn blocks(AxState(api): AxState<Api>, Query(q): Query<HashMap<String, Stri
             let round = qv.as_list().unwrap().first().map(|v| v.as_list().unwrap()[1].as_str().unwrap().to_string());
             Ok(json!({
                 "height": r.get::<_, i64>(0)?, "block_id": r.get::<_, String>(1)?, "txs": ntx,
-                "proposer": hdr[7].as_str().unwrap(), "issuance": hdr[8].as_str().unwrap(),
-                "new_root": hdr[4].as_str().unwrap(), "qc_round": round, "qc_signers": signers,
-                "block_bytes": b.len(), "qc_bytes": q.len(), "ts_ms": r.get::<_, i64>(4)?
+                "proposer": hdr[8].as_str().unwrap(), "issuance": hdr[9].as_str().unwrap(), "time": hdr[2].as_str().unwrap(),
+                "new_root": hdr[5].as_str().unwrap(), "qc_round": round, "qc_signers": signers,
+                "anchor_cert": !bv.as_list().unwrap()[2].as_list().unwrap().is_empty(),
+                "block_bytes": b.len(), "qc_bytes": q.len(), "stored_bytes": bz.len() + qz.len(), "ts_ms": r.get::<_, i64>(4)?
             }))
         })?;
         rows.collect()
@@ -168,23 +181,32 @@ async fn blocks(AxState(api): AxState<Api>, Query(q): Query<HashMap<String, Stri
     }
 }
 
+/// Historical summary per height (root, supply, time, anchored). The full
+/// state is served only for the current tip: nodes keep periodic snapshots,
+/// not every historical state.
 async fn state_at(AxState(api): AxState<Api>, Path(height): Path<u64>) -> Response {
-    let r = tokio::task::spawn_blocking(move || -> rusqlite::Result<Option<(String, Vec<u8>)>> {
-        let c = ro_db(&api)?;
-        let mut st = c.prepare("SELECT root, state FROM states WHERE height=?1")?;
+    let tip = snapshot(&api);
+    let api2 = api.clone();
+    let r = tokio::task::spawn_blocking(move || -> rusqlite::Result<Option<(String, i64, i64, i64)>> {
+        let c = ro_db(&api2)?;
+        let mut st = c.prepare("SELECT root, supply, time, anchored FROM meta WHERE height=?1")?;
         let mut rows = st.query([height as i64])?;
         Ok(match rows.next()? {
-            Some(r) => Some((r.get(0)?, r.get(1)?)),
+            Some(r) => Some((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             None => None,
         })
     })
     .await
     .unwrap();
     match r {
-        Ok(Some((root, s))) => {
-            let v = codec::decode(&s).unwrap();
-            let st = tvk::state::State::parse(&v).unwrap();
-            ok(json!({ "height": height, "root": root, "supply": st.supply.to_string(), "pool": st.pool.to_string(), "mode": st.mode.as_str(), "state": vj(&v) }))
+        Ok(Some((root, supply, time, anchored))) => {
+            let mut j = json!({ "height": height, "root": root, "supply": supply.to_string(), "time": time.to_string(), "anchored_height": anchored });
+            if let Some(st) = tip.state.filter(|_| tip.height == height) {
+                j["pool"] = J::String(st.pool.to_string());
+                j["mode"] = J::String(st.mode.as_str().into());
+                j["state"] = vj(&st.to_value());
+            }
+            ok(j)
         }
         Ok(None) => err(StatusCode::NOT_FOUND, "no state at that height"),
         Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
@@ -211,7 +233,7 @@ async fn tx_status(AxState(api): AxState<Api>, Path(id): Path<String>) -> Respon
             let b = block(AxState(api), Path(h as u64)).await;
             let bytes = axum::body::to_bytes(b.into_body(), 1 << 30).await.unwrap();
             let bj: J = serde_json::from_slice(&bytes).unwrap();
-            ok(json!({ "txid": id, "status": "finalized", "height": h, "block_id": bj["block_id"], "block": bj["block"], "qc": bj["qc"] }))
+            ok(json!({ "txid": id, "status": "finalized", "finality": bj["finality"], "height": h, "block_id": bj["block_id"], "block": bj["block"], "qc": bj["qc"] }))
         }
         Ok(None) if pending => ok(json!({ "txid": id, "status": "pending", "note": "admitted to mempool; NOT finalized" })),
         Ok(None) => ok(json!({ "txid": id, "status": "unknown" })),
@@ -235,7 +257,7 @@ async fn channel(AxState(api): AxState<Api>, Path(id): Path<String>) -> Response
 }
 
 async fn submit(AxState(api): AxState<Api>, body: Bytes) -> Response {
-    if body.len() > tvk::ledger::MAX_TX_BYTES + 16 {
+    if body.len() > tvk::ledger::MAX_SUNSET_TX_BYTES + 16 {
         return err(StatusCode::PAYLOAD_TOO_LARGE, "transaction too large");
     }
     let b = body.strip_suffix(b"\n").unwrap_or(&body);
@@ -268,10 +290,10 @@ async fn genesis(AxState(api): AxState<Api>) -> Response {
 async fn openapi() -> Response {
     ok(json!({
         "openapi": "3.0.3",
-        "info": {"title": "PureQoin node read API (TVK/1)", "version": "1", "description": "Local, read-only except POST /v1/tx. Canonical TVK/1 objects are embedded as JSON arrays of strings. Not a consensus interface."},
+        "info": {"title": "PureQoin node read API (TVK/2)", "version": "1", "description": "Local, read-only except POST /v1/tx. Canonical TVK/2 objects are embedded as JSON arrays of strings. Not a consensus interface."},
         "paths": {
             "/v1/status": {"get": {"summary": "chain, height, mode, root, supply, validators, peer_count"}},
-            "/v1/account/{id}": {"get": {"summary": "finalized account [id,liquid,bond,nonce,policy_version,policy,exit_height]"}},
+            "/v1/account/{id}": {"get": {"summary": "finalized account [id,liquid,bond,nonce,policy_version,policy,exit_height,recovery,vkeys]"}},
             "/v1/block/{height}": {"get": {"summary": "finalized block B and QC"}},
             "/v1/blocks": {"get": {"summary": "recent block summaries (explorer)"}},
             "/v1/state/{height}": {"get": {"summary": "historical finalized state"}},

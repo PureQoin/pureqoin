@@ -1,6 +1,6 @@
 [package]
 name = "pqn-node"
-description = "PureQoin TVK/1 full node and validator"
+description = "PureQoin TVK/2 full node and validator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum = "0.8"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 clap = { version = "4", features = ["derive"] }
 hex = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }

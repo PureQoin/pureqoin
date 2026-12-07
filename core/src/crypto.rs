@@ -1,30 +1,43 @@
-//! TVK/1 section 2: cryptographic registry.
+//! TVK/2 section T2: cryptographic registry.
 //!
-//! Suite "1" = FIPS 205 pure SLH-DSA-SHA2-256f, suite "2" = pure SLH-DSA-SHAKE-256s,
-//! empty context, raw 64-byte public keys. The primitive is provided by the
-//! system OpenSSL (>= 3.5) default provider through a minimal hand-written FFI
-//! binding; nothing here implements any part of SLH-DSA. Only the two
-//! algorithm names below are ever passed to OpenSSL (see `alg_name`), so no
-//! other algorithm in libcrypto is reachable from consensus code paths.
+//! Hash family: suite "1" = FIPS 205 pure SLH-DSA-SHA2-256f, "2" = pure
+//! SLH-DSA-SHAKE-256s (raw 64-byte public keys). Lattice family: "3"/"4"/"5" =
+//! FIPS 204 pure ML-DSA-44/65/87. Empty context everywhere. The primitives are
+//! provided by the system OpenSSL (>= 3.5) default provider through a minimal
+//! hand-written FFI binding; nothing here implements any part of SLH-DSA or
+//! ML-DSA. Only the five algorithm names below are ever passed to OpenSSL (see
+//! `alg_name`), so no other algorithm in libcrypto is reachable from consensus.
 
 use crate::codec::{self, schema, Value};
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
 use std::ptr;
 
-pub const PK_LEN: usize = 64;
-pub const SK_LEN: usize = 128;
+/// SLH-DSA raw public key length (both hash-family suites).
+pub const SLH_PK_LEN: usize = 64;
+/// SLH-DSA raw secret key length (SK.seed || SK.prf || PK.seed || PK.root).
+pub const SLH_SK_LEN: usize = 128;
+/// ML-DSA key-generation seed length (FIPS 204 xi).
+pub const MLDSA_SEED_LEN: usize = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Suite {
     Sha2_256f = 1,
     Shake256s = 2,
+    MlDsa44 = 3,
+    MlDsa65 = 4,
+    MlDsa87 = 5,
 }
+
+pub const ALL_SUITES: [Suite; 5] = [Suite::Sha2_256f, Suite::Shake256s, Suite::MlDsa44, Suite::MlDsa65, Suite::MlDsa87];
 
 impl Suite {
     pub fn from_str(s: &str) -> codec::Result<Suite> {
         match s {
             "1" => Ok(Suite::Sha2_256f),
             "2" => Ok(Suite::Shake256s),
+            "3" => Ok(Suite::MlDsa44),
+            "4" => Ok(Suite::MlDsa65),
+            "5" => Ok(Suite::MlDsa87),
             _ => schema(format!("unknown or unavailable suite {s:?}")),
         }
     }
@@ -32,25 +45,52 @@ impl Suite {
         match self {
             Suite::Sha2_256f => "1",
             Suite::Shake256s => "2",
+            Suite::MlDsa44 => "3",
+            Suite::MlDsa65 => "4",
+            Suite::MlDsa87 => "5",
+        }
+    }
+    /// Hash-based (SLH-DSA) family; otherwise lattice (ML-DSA).
+    pub fn is_hash(self) -> bool {
+        matches!(self, Suite::Sha2_256f | Suite::Shake256s)
+    }
+    pub fn pk_len(self) -> usize {
+        match self {
+            Suite::Sha2_256f | Suite::Shake256s => SLH_PK_LEN,
+            Suite::MlDsa44 => 1312,
+            Suite::MlDsa65 => 1952,
+            Suite::MlDsa87 => 2592,
         }
     }
     pub fn sig_len(self) -> usize {
         match self {
             Suite::Sha2_256f => 49856,
             Suite::Shake256s => 29792,
+            Suite::MlDsa44 => 2420,
+            Suite::MlDsa65 => 3309,
+            Suite::MlDsa87 => 4627,
+        }
+    }
+    /// Length of the secret material kept in key files: the raw SLH-DSA secret
+    /// key, or the 32-byte ML-DSA key-generation seed.
+    pub fn secret_len(self) -> usize {
+        if self.is_hash() {
+            SLH_SK_LEN
+        } else {
+            MLDSA_SEED_LEN
         }
     }
     fn alg_name(self) -> &'static CStr {
         match self {
             Suite::Sha2_256f => c"SLH-DSA-SHA2-256f",
             Suite::Shake256s => c"SLH-DSA-SHAKE-256s",
+            Suite::MlDsa44 => c"ML-DSA-44",
+            Suite::MlDsa65 => c"ML-DSA-65",
+            Suite::MlDsa87 => c"ML-DSA-87",
         }
     }
     pub fn display(self) -> &'static str {
-        match self {
-            Suite::Sha2_256f => "SLH-DSA-SHA2-256f",
-            Suite::Shake256s => "SLH-DSA-SHAKE-256s",
-        }
+        self.alg_name().to_str().unwrap()
     }
 }
 
@@ -114,6 +154,8 @@ pub fn check_openssl() -> Result<(), String> {
 }
 
 struct Pkey(*mut EVP_PKEY);
+unsafe impl Send for Pkey {}
+unsafe impl Sync for Pkey {}
 impl Drop for Pkey {
     fn drop(&mut self) {
         unsafe { EVP_PKEY_free(self.0) }
@@ -141,60 +183,105 @@ fn err<T>(m: &str) -> Result<T, CryptoError> {
     Err(CryptoError(m.to_string()))
 }
 
-/// A secret key: raw FIPS 205 SK (SK.seed || SK.prf || PK.seed || PK.root).
+/// A secret key. `secret` is what key files store: the raw FIPS 205 secret key
+/// (SK.seed || SK.prf || PK.seed || PK.root) for SLH-DSA, or the 32-byte
+/// FIPS 204 key-generation seed for ML-DSA. The loaded OpenSSL key is cached.
 pub struct SecretKey {
     pub suite: Suite,
-    raw: Box<[u8; SK_LEN]>,
+    secret: Vec<u8>,
+    pk: Vec<u8>,
+    pkey: Pkey,
 }
+
+// The cached EVP_PKEY is only read after construction (each signing operation
+// creates its own EVP_PKEY_CTX), which OpenSSL permits across threads.
+unsafe impl Send for SecretKey {}
+unsafe impl Sync for SecretKey {}
 
 impl Drop for SecretKey {
     fn drop(&mut self) {
-        for b in self.raw.iter_mut() {
+        for b in self.secret.iter_mut() {
             unsafe { ptr::write_volatile(b, 0) };
         }
     }
 }
 
 impl SecretKey {
+    /// Load from key-file secret material (see `secret`).
     pub fn from_raw(suite: Suite, raw: &[u8]) -> Result<Self, CryptoError> {
-        if raw.len() != SK_LEN {
-            return err("secret key must be 128 bytes");
+        if raw.len() != suite.secret_len() {
+            return err("secret key material has the wrong length for its suite");
         }
-        let mut b = Box::new([0u8; SK_LEN]);
-        b.copy_from_slice(raw);
-        let sk = SecretKey { suite, raw: b };
-        // Validate by loading.
-        sk.load()?;
-        Ok(sk)
+        if suite.is_hash() {
+            let p = unsafe { EVP_PKEY_new_raw_private_key_ex(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null(), raw.as_ptr(), raw.len()) };
+            if p.is_null() {
+                return err("cannot load secret key");
+            }
+            let pkey = Pkey(p);
+            let pk = raw[64..128].to_vec();
+            Ok(SecretKey { suite, secret: raw.to_vec(), pk, pkey })
+        } else {
+            Self::generate_inner(suite, Some(raw))
+        }
     }
+    /// KAT support: load an ML-DSA key from its FIPS 204 expanded secret-key
+    /// encoding (as given in ACVP sigGen vectors). Key files store seeds.
+    pub fn from_expanded(suite: Suite, sk: &[u8]) -> Result<Self, CryptoError> {
+        if suite.is_hash() {
+            return Self::from_raw(suite, sk);
+        }
+        unsafe {
+            let p = EVP_PKEY_new_raw_private_key_ex(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null(), sk.as_ptr(), sk.len());
+            if p.is_null() {
+                return err("cannot load expanded ML-DSA secret key");
+            }
+            let pkey = Pkey(p);
+            let mut pub_ = vec![0u8; suite.pk_len()];
+            let mut plen = pub_.len();
+            if EVP_PKEY_get_raw_public_key(pkey.0, pub_.as_mut_ptr(), &mut plen) != 1 || plen != suite.pk_len() {
+                return err("derive public key failed");
+            }
+            Ok(SecretKey { suite, secret: Vec::new(), pk: pub_, pkey })
+        }
+    }
+
+    /// KAT support: the FIPS 204 expanded secret-key encoding of an ML-DSA key.
+    pub fn expanded(&self) -> Result<Vec<u8>, CryptoError> {
+        let mut out = vec![0u8; 8192];
+        let mut len = out.len();
+        if unsafe { EVP_PKEY_get_raw_private_key(self.pkey.0, out.as_mut_ptr(), &mut len) } != 1 {
+            return err("export expanded secret key failed");
+        }
+        out.truncate(len);
+        Ok(out)
+    }
+
+    /// Key-file secret material.
     pub fn raw(&self) -> &[u8] {
-        &self.raw[..]
+        &self.secret
     }
-    /// Public key per FIPS 205 Fig. 16 / RFC 9909: PK.seed || PK.root.
-    pub fn public(&self) -> [u8; PK_LEN] {
-        let mut pk = [0u8; PK_LEN];
-        pk.copy_from_slice(&self.raw[64..128]);
-        pk
-    }
-    fn load(&self) -> Result<Pkey, CryptoError> {
-        let p = unsafe {
-            EVP_PKEY_new_raw_private_key_ex(ptr::null_mut(), self.suite.alg_name().as_ptr(), ptr::null(), self.raw.as_ptr(), SK_LEN)
-        };
-        if p.is_null() {
-            return err("cannot load secret key");
-        }
-        Ok(Pkey(p))
+    /// Raw public key (RFC 9909 PK.seed||PK.root for SLH-DSA; FIPS 204 pk for ML-DSA).
+    pub fn public(&self) -> Vec<u8> {
+        self.pk.clone()
     }
 
-    /// Generate with OpenSSL's DRBG (seeded from the OS CSPRNG).
+    /// Generate with OpenSSL's DRBG / the OS CSPRNG.
     pub fn generate(suite: Suite) -> Result<Self, CryptoError> {
-        Self::generate_inner(suite, None)
+        if suite.is_hash() {
+            Self::generate_inner(suite, None)
+        } else {
+            // ML-DSA: draw the seed ourselves so the key file can store it.
+            let seed = random_bytes::<MLDSA_SEED_LEN>();
+            Self::generate_inner(suite, Some(&seed))
+        }
     }
 
-    /// Deterministic keygen from SK.seed||SK.prf||PK.seed (KATs only).
+    /// Deterministic keygen: 96-byte SK.seed||SK.prf||PK.seed for SLH-DSA, or
+    /// the 32-byte seed for ML-DSA (KATs and key files).
     pub fn from_seed(suite: Suite, seed: &[u8]) -> Result<Self, CryptoError> {
-        if seed.len() != 96 {
-            return err("seed must be 96 bytes");
+        let want = if suite.is_hash() { 96 } else { MLDSA_SEED_LEN };
+        if seed.len() != want {
+            return err("seed has the wrong length for its suite");
         }
         Self::generate_inner(suite, Some(seed))
     }
@@ -219,33 +306,37 @@ impl SecretKey {
             if EVP_PKEY_generate(ctx.0, &mut pk) != 1 || pk.is_null() {
                 return err("keygen failed");
             }
-            let pk = Pkey(pk);
-            let mut raw = Box::new([0u8; SK_LEN]);
-            let mut len = SK_LEN;
-            if EVP_PKEY_get_raw_private_key(pk.0, raw.as_mut_ptr(), &mut len) != 1 || len != SK_LEN {
-                return err("export secret key failed");
-            }
-            let mut pub_ = [0u8; PK_LEN];
-            let mut plen = PK_LEN;
-            if EVP_PKEY_get_raw_public_key(pk.0, pub_.as_mut_ptr(), &mut plen) != 1 || plen != PK_LEN {
+            let pkey = Pkey(pk);
+            let mut pub_ = vec![0u8; suite.pk_len()];
+            let mut plen = pub_.len();
+            if EVP_PKEY_get_raw_public_key(pkey.0, pub_.as_mut_ptr(), &mut plen) != 1 || plen != suite.pk_len() {
                 return err("export public key failed");
             }
-            if pub_[..] != raw[64..] {
-                return err("raw key layout mismatch (expected RFC 9909 PK.seed||PK.root)");
-            }
-            Ok(SecretKey { suite, raw })
+            let secret = if suite.is_hash() {
+                let mut raw = vec![0u8; SLH_SK_LEN];
+                let mut len = SLH_SK_LEN;
+                if EVP_PKEY_get_raw_private_key(pkey.0, raw.as_mut_ptr(), &mut len) != 1 || len != SLH_SK_LEN {
+                    return err("export secret key failed");
+                }
+                if pub_[..] != raw[64..] {
+                    return err("raw key layout mismatch (expected RFC 9909 PK.seed||PK.root)");
+                }
+                raw
+            } else {
+                seed.expect("ML-DSA keys are always generated from a seed").to_vec()
+            };
+            Ok(SecretKey { suite, secret, pk: pub_, pkey })
         }
     }
 
-    /// Pure SLH-DSA sign, empty context. Randomized by default.
+    /// Pure sign, empty context. Hedged (randomized) by default.
     pub fn sign(&self, msg: &[u8]) -> Result<Vec<u8>, CryptoError> {
         self.sign_with(msg, SignOpts::default())
     }
 
     pub fn sign_with(&self, msg: &[u8], opts: SignOpts<'_>) -> Result<Vec<u8>, CryptoError> {
-        let pk = self.load()?;
         unsafe {
-            let ctx = Ctx(EVP_PKEY_CTX_new_from_pkey(ptr::null_mut(), pk.0, ptr::null()));
+            let ctx = Ctx(EVP_PKEY_CTX_new_from_pkey(ptr::null_mut(), self.pkey.0, ptr::null()));
             let alg = SigAlg(EVP_SIGNATURE_fetch(ptr::null_mut(), self.suite.alg_name().as_ptr(), ptr::null()));
             if ctx.0.is_null() || alg.0.is_null() {
                 return err("sign setup failed");
@@ -284,21 +375,21 @@ pub struct SignOpts<'a> {
     pub deterministic: bool,
     pub context: &'a [u8],
     pub entropy: Option<&'a [u8]>,
-    /// FIPS 205 internal interface (no 0x00||len||ctx prefix). KAT use only.
+    /// FIPS 204/205 internal interface (no 0x00||len||ctx prefix). KAT use only.
     pub raw_message: bool,
 }
 
-/// Verify one pure SLH-DSA signature with empty context.
+/// Verify one pure signature with empty context.
 pub fn verify_raw(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8]) -> bool {
     verify_with(suite, pk, msg, sig, &[], false)
 }
 
 pub fn verify_with(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8], context: &[u8], raw_message: bool) -> bool {
-    if pk.len() != PK_LEN || sig.len() != suite.sig_len() {
+    if pk.len() != suite.pk_len() || sig.len() != suite.sig_len() {
         return false;
     }
     unsafe {
-        let key = EVP_PKEY_new_raw_public_key_ex(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null(), pk.as_ptr(), PK_LEN);
+        let key = EVP_PKEY_new_raw_public_key_ex(ptr::null_mut(), suite.alg_name().as_ptr(), ptr::null(), pk.as_ptr(), pk.len());
         if key.is_null() {
             ERR_clear_error();
             return false;
@@ -329,9 +420,10 @@ pub fn verify_with(suite: Suite, pk: &[u8], msg: &[u8], sig: &[u8], context: &[u
 
 // ------------------------------------------------------------ policy ----
 
-/// A policy is [[suite,pk],...]: one or both suites, sorted by suite, unique.
+/// A policy is [[suite,pk],...]: 1..2 entries, sorted by suite, unique, never
+/// two lattice suites (T2).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Policy(pub Vec<(Suite, [u8; PK_LEN])>);
+pub struct Policy(pub Vec<(Suite, Vec<u8>)>);
 
 impl Policy {
     pub fn parse(v: &Value) -> codec::Result<Policy> {
@@ -343,13 +435,17 @@ impl Policy {
         for it in items {
             let e = it.tuple(2)?;
             let suite = Suite::from_str(e[0].as_str()?)?;
-            let pkh = e[1].as_hex(PK_LEN)?;
-            let mut pk = [0u8; PK_LEN];
-            hex::decode_to_slice(pkh, &mut pk).map_err(|_| codec::CodecError::Schema("pk hex".into()))?;
+            let pkh = e[1].as_hex(suite.pk_len())?;
+            let pk = hex::decode(pkh).map_err(|_| codec::CodecError::Schema("pk hex".into()))?;
             out.push((suite, pk));
         }
-        if out.len() == 2 && out[0].0 >= out[1].0 {
-            return schema("policy suites must be sorted and unique");
+        if out.len() == 2 {
+            if out[0].0 >= out[1].0 {
+                return schema("policy suites must be sorted and unique");
+            }
+            if !out[0].0.is_hash() && !out[1].0.is_hash() {
+                return schema("policy must not combine two lattice suites");
+            }
         }
         Ok(Policy(out))
     }
@@ -362,15 +458,37 @@ impl Policy {
     pub fn suites(&self) -> Vec<Suite> {
         self.0.iter().map(|x| x.0).collect()
     }
-    pub fn keys(&self) -> impl Iterator<Item = &[u8; PK_LEN]> {
+    pub fn keys(&self) -> impl Iterator<Item = &Vec<u8>> {
         self.0.iter().map(|x| &x.1)
+    }
+    /// Hash-family only (valid recovery / anchor material).
+    pub fn is_hash_only(&self) -> bool {
+        self.0.iter().all(|x| x.0.is_hash())
+    }
+    /// Exactly [["1",pk],["2",pk]].
+    pub fn is_anchor_shape(&self) -> bool {
+        self.suites() == [Suite::Sha2_256f, Suite::Shake256s]
+    }
+    /// Exactly [["5",pk]].
+    pub fn is_vote_shape(&self) -> bool {
+        self.suites() == [Suite::MlDsa87]
+    }
+    /// Live iff at least one suite is not sunset (T2).
+    pub fn live(&self, sunset: &[Suite]) -> bool {
+        self.0.iter().any(|x| !sunset.contains(&x.0))
     }
 
     /// Verify(policy, tag, obj, witness) over D(tag, chain, obj).
     /// Witness must match the policy exactly: same suites, same order, all valid.
+    /// Callers enforce liveness (sunset) separately via `live`/`verify_live`.
     pub fn verify(&self, tag: &str, chain: &str, obj: &Value, witness: &Value) -> bool {
         let msg = codec::d(tag, chain, obj);
         self.verify_bytes(&msg, witness)
+    }
+
+    /// Verify with the sunset rule: fails if the policy is not live.
+    pub fn verify_live(&self, sunset: &[Suite], tag: &str, chain: &str, obj: &Value, witness: &Value) -> bool {
+        self.live(sunset) && self.verify(tag, chain, obj, witness)
     }
 
     pub fn verify_bytes(&self, msg: &[u8], witness: &Value) -> bool {
@@ -512,7 +630,7 @@ mod tests {
 
     #[test]
     fn sign_verify_both_suites() {
-        for suite in [Suite::Sha2_256f, Suite::Shake256s] {
+        for suite in ALL_SUITES {
             let sk = SecretKey::generate(suite).unwrap();
             let pk = sk.public();
             let sig = sk.sign(b"hello").unwrap();
@@ -523,8 +641,9 @@ mod tests {
             bad[100] ^= 1;
             assert!(!verify_raw(suite, &pk, b"hello", &bad));
             // Cross-suite misuse is rejected.
-            let other = if suite == Suite::Sha2_256f { Suite::Shake256s } else { Suite::Sha2_256f };
-            assert!(!verify_raw(other, &pk, b"hello", &sig));
+            for other in ALL_SUITES.into_iter().filter(|o| *o != suite) {
+                assert!(!verify_raw(other, &pk, b"hello", &sig));
+            }
             // Round-trip of raw secret key.
             let sk2 = SecretKey::from_raw(suite, sk.raw()).unwrap();
             assert_eq!(sk2.public(), pk);
@@ -549,7 +668,19 @@ mod tests {
         let dup = Value::l(vec![w.as_list().unwrap()[0].clone(), w.as_list().unwrap()[0].clone()]);
         assert!(!pol.verify("tx", "chain", &obj, &dup));
         // Unknown suite rejected at parse.
-        let unk = Value::l(vec![Value::l(vec![Value::s("3"), Value::s(hex::encode([0u8; 64]))])]);
+        let unk = Value::l(vec![Value::l(vec![Value::s("6"), Value::s(hex::encode([0u8; 64]))])]);
         assert!(Policy::parse(&unk).is_err());
+        // Two lattice suites may not be combined; lattice + hash may.
+        let a = KeySet::generate(&[Suite::MlDsa44, Suite::MlDsa87]).unwrap().policy();
+        assert!(Policy::parse(&a.to_value()).is_err());
+        let b = KeySet::generate(&[Suite::Shake256s, Suite::MlDsa65]).unwrap().policy();
+        assert_eq!(Policy::parse(&b.to_value()).unwrap(), b);
+        // Sunset: a policy is live while one suite survives.
+        let single = KeySet::generate(&[Suite::MlDsa44]).unwrap();
+        let sp = single.policy();
+        let w = single.sign("tx", "chain", &obj).unwrap();
+        assert!(sp.verify_live(&[], "tx", "chain", &obj, &w));
+        assert!(!sp.verify_live(&[Suite::MlDsa44], "tx", "chain", &obj, &w));
+        assert!(b.live(&[Suite::MlDsa65]) && !b.live(&[Suite::MlDsa65, Suite::Shake256s]));
     }
 }

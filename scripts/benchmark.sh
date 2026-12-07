@@ -1,36 +1,53 @@
 #!/usr/bin/env bash
-# make benchmark: TVK/1 section 11 performance profile (resumable).
-#   L1: validators {4,8,16,32} x WAN {localhost, 20/80/150 ms RTT x loss 0/1 %}
-#       x offered rate {1,10,25,50,100} TPS x DUR (default 600 s) each.
-#   L2: {1,8,32,128} independent channels, same signature costs, conditional.
+# make benchmark: TVK/2 performance profile (resumable, disk-safe).
+#   L1: validators {4,8,16,32} x WAN profiles x offered rate x DUR each.
+#   L2: {1,8,32,128} independent channels (conditional) and multi-hop routing.
 # Validator sets > 4 are reached through the protocol's own stake transition
-# (extra validators register, get funded, bond 1 PQN; equal weights) — no
-# benchmark-only manifest. WAN profiles use the node's APPLICATION-LAYER link
-# emulation (labeled). All nodes run on one machine (virtual, not independent).
-# Override: VALS="4" WANS="0/0" RATES="1 10" DUR=60 scripts/benchmark.sh
+# (extra validators register, declare validator keys, bond 1 PQN; equal weights).
+# WAN profiles use the node's APPLICATION-LAYER link emulation (labeled). All nodes
+# run on one machine (virtual nodes, not independent operators).
+#
+# Disk safety (lesson from the TVK/1 run that filled the disk):
+#  * after setup + sender funding, each network's data dirs are saved once as a
+#    small "golden" copy; EVERY run starts from a fresh copy and its data is
+#    deleted afterwards (the measured storage growth is recorded first);
+#  * a run is refused if free disk space is below MIN_FREE_GB (default 30).
+# Override: VALS="4" WANS="0/0" RATES="100 1000" DUR=120 scripts/benchmark.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 BIN="$ROOT/target/release"; PQN="$BIN/pqn"; NODE="$BIN/pqn-node"
-RUN_ID="${RUN_ID:-$(date +%Y%m%d)}"
+RUN_ID="${RUN_ID:-tvk2-$(date +%Y%m%d)}"
 RES="$ROOT/benchmarks/results/$RUN_ID"; mkdir -p "$RES"
 VALS="${VALS:-4 8 16 32}"
-WANS="${WANS:-0/0 20/0 20/1 80/0 80/1 150/0 150/1}"
-RATES="${RATES:-1 10 25 50 100}"
+WANS="${WANS:-0/0 20/0 80/0 150/0 20/1 80/1}"
+RATES="${RATES:-10 50 100 250 500 1000}"
 DUR="${DUR:-600}"
-SENDERS="${SENDERS:-800}"
+SENDERS="${SENDERS:-3000}"
 L2="${L2:-1 8 32 128}"
+MIN_FREE_GB="${MIN_FREE_GB:-30}"
+HEARTBEAT_MS="${HEARTBEAT_MS:-30000}"
 P2P_BASE=30600; HTTP_BASE=31600
 api() { echo "http://127.0.0.1:$((HTTP_BASE + $1))"; }
 H() { curl -sf "$(api "$1")/v1/status" | python3 -I -c "import json,sys;print(json.load(sys.stdin)['height'])" 2>/dev/null || echo -1; }
 log() { printf '\n[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$RES/run.log"; }
 idof() { python3 -I -c "import sys;from pathlib import Path;print(Path(sys.argv[1]).read_text().split('\"')[1])" "$1/identity.pub"; }
+free_gb() { df -Pk "${PQN_DATA:-$HOME}" | awk 'NR==2{print int($4/1048576)}'; }
+guard_disk() {
+  local f; f=$(free_gb)
+  if [ "$f" -lt "$MIN_FREE_GB" ]; then log "REFUSING to continue: only ${f} GB free (< MIN_FREE_GB=$MIN_FREE_GB)"; stop_net 2>/dev/null || true; exit 3; fi
+}
+# Chain data outside the (iCloud-synced) repository; see scripts/common.sh.
+PQN_DATA="${PQN_DATA:-$HOME/.pureqoin-data}"; mkdir -p "$PQN_DATA"
+safe_rm() { case "$1" in "$PQN_DATA"/devnet-bench-*) rm -rf -- "$1";; *) echo "refusing to delete $1"; exit 1;; esac; }
 
 (cd "$ROOT" && cargo build --release --workspace -q)
 cat >"$RES/config.json" <<EOF
-{"run_id":"$RUN_ID","validators":"$VALS","wan_profiles_rtt_ms_slash_loss_pct":"$WANS","rates_tps":"$RATES","duration_s":$DUR,"senders":$SENDERS,"l2_pairs":"$L2",
- "pacing_ms":2000,"block_tx_cap":256,"wan_emulation":"application-layer (node --emulate-rtt-ms/--emulate-loss-pct): in-order one-way delay rtt/2 per frame; loss modeled as TCP retransmission stall max(200ms,2*rtt)",
- "topology":"full mesh, one TCP connection per pair (lower index dials), relay disabled","sender_policy":"single-suite SLH-DSA-SHA2-256f","validator_policy":"dual SLH-DSA-SHA2-256f + SLH-DSA-SHAKE-256s",
+{"run_id":"$RUN_ID","protocol":"TVK/2","validators":"$VALS","wan_profiles_rtt_ms_slash_loss_pct":"$WANS","rates_tps":"$RATES","duration_s":$DUR,"senders":$SENDERS,"l2_pairs":"$L2",
+ "pacing":"adaptive: >=500 ms after commit when a tx waits, heartbeat ${HEARTBEAT_MS} ms","block_tx_cap":4096,"anchor_ms":300000,
+ "wan_emulation":"application-layer (node --emulate-rtt-ms/--emulate-loss-pct): in-order one-way delay rtt/2 per frame; loss modeled as TCP retransmission stall max(200ms,2*rtt)",
+ "topology":"full mesh, one TCP connection per pair (lower index dials), relay disabled","sender_policy":"ML-DSA-44","validator_policy":"vote ML-DSA-87; anchors SLH-DSA-SHA2-256f + SLH-DSA-SHAKE-256s",
+ "storage":"each run starts from a golden copy of the funded setup chain and its data is deleted afterwards; storage growth is measured before deletion",
  "git":"$(cd "$ROOT" && git rev-parse --short HEAD)","started":"$(date -u +%FT%TZ)"}
 EOF
 
@@ -40,91 +57,93 @@ start_net() { # N rtt loss
     local d="$DN/v$i"; mkdir -p "$d/data"
     local pa=""; for j in $(seq 0 $((i-1))); do pa="$pa --peer 127.0.0.1:$((P2P_BASE + j))"; done
     nohup "$NODE" --genesis "$DN/genesis.json" --listen "127.0.0.1:$((P2P_BASE + i))" --http "127.0.0.1:$((HTTP_BASE + i))" \
-      --data "$d/data" --key "$d/key" $pa --no-relay --emulate-rtt-ms "$rtt" --emulate-loss-pct "$loss" >>"$d/node.log" 2>&1 &
+      --data "$d/data" --key "$d/key" $pa --no-relay --heartbeat-ms "${HB:-$HEARTBEAT_MS}" --emulate-rtt-ms "$rtt" --emulate-loss-pct "$loss" >>"$d/node.log" 2>&1 &
     echo $! >"$d/pid"; disown $! 2>/dev/null || true
   done
 }
 stop_net() {
-  for d in "$DN"/v*; do [ -f "$d/pid" ] && { kill "$(cat "$d/pid")" 2>/dev/null || true; rm -f "$d/pid"; }; done
+  for i in $(seq 0 $((NV-1))); do local d="$DN/v$i"; [ -f "$d/pid" ] && { kill "$(cat "$d/pid")" 2>/dev/null || true; rm -f "$d/pid"; }; done
   sleep 2
 }
+NV=4
+restore_golden() { # fresh copy of the funded setup chain for every run
+  for i in $(seq 0 $((NV-1))); do rm -rf -- "$DN/v$i/data"; cp -R "$DN/golden/v$i" "$DN/v$i/data"; done
+}
+wipe_data() { for i in $(seq 0 $((NV-1))); do rm -rf -- "$DN/v$i/data"; done; }
 
-setup_validators() { # N: fresh genesis (4) + stake transition to N equal-weight validators
+setup_validators() { # N: fresh genesis (4) + stake transition to N equal-weight validators + funded senders
   local n=$1
-  rm -rf -- "$DN"; mkdir -p "$DN"
-  for i in $(seq 0 $((n-1))); do "$PQN" keygen --out "$DN/v$i/key" --suites 1,2 >/dev/null; done
-  "$PQN" genesis --label "test-bench-v$n-$RUN_ID" --out "$DN/genesis.json" "$DN"/v{0,1,2,3}/key/identity.pub >/dev/null
-  # Genesis validators must be v0..v3 in sorted order? No: any 4 keys; extra keys are v4..vN-1.
-  start_net "$n" 0 0
+  safe_rm "$DN"; mkdir -p "$DN"
+  for i in 0 1 2 3; do "$PQN" keygen --validator --out "$DN/v$i/key" >/dev/null; done
+  if [ "$n" -gt 4 ]; then for i in $(seq 4 $((n-1))); do "$PQN" keygen --suites 3 --out "$DN/v$i/key" >/dev/null; done; fi
+  "$PQN" genesis --label "test-bench-v$n" --out "$DN/genesis.json" "$DN"/v{0,1,2,3}/key/identity.pub >/dev/null
+  HB=1000 start_net "$n" 0 0
   local A; A=$(api 0)
   "$PQN" --node "$A" wait-height 2 --timeout-s 300 >/dev/null
   if [ "$n" -gt 4 ]; then
-    log "stake transition setup: registering $((n-4)) extra validators"
+    log "stake transition setup: $((n-4)) extra validators register, get funded, declare validator keys"
     for i in $(seq 4 $((n-1))); do "$PQN" --node "$A" --wallet "$DN/v$i/key" register >/dev/null; done
-    # wait until all registered
-    for i in $(seq 4 $((n-1))); do
-      until curl -sf "$A/v1/account/$(idof "$DN/v$i/key")" >/dev/null; do sleep 2; done
-    done
-    # need 1 PQN bond + fees each: fund 1.01 PQN from genesis validators (one tx per sender per block)
-    log "funding extra validators"
-    local need=$(( (n-4) * 101000000 ))
-    until [ "$(curl -sf "$A/v1/status" | python3 -I -c "import json,sys;print(json.load(sys.stdin)['height'])")" -ge $(( 4 + need / 160000000 * 4 / 4 + 8 )) ]; do sleep 3; done
+    for i in $(seq 4 $((n-1))); do until curl -sf "$A/v1/account/$(idof "$DN/v$i/key")" >/dev/null; do sleep 1; done; done
     local k=0
     for i in $(seq 4 $((n-1))); do
       local f=$((k % 4)); k=$((k+1))
-      "$PQN" --node "$A" --wallet "$DN/v$f/key" send --to "$(idof "$DN/v$i/key")" --amount 101000000 --wait >/dev/null
+      until "$PQN" --node "$A" --wallet "$DN/v$f/key" send --to "$(idof "$DN/v$i/key")" --amount 1.02PQN --wait >/dev/null 2>&1; do sleep 2; done
     done
+    for i in $(seq 4 $((n-1))); do "$PQN" --node "$A" --wallet "$DN/v$i/key" validator-keys --wait >/dev/null; done
   fi
   log "bonding 1 PQN on all $n validators (equal weights)"
-  "$PQN" --node "$A" wait-height 4 --timeout-s 300 >/dev/null
-  for i in $(seq 0 $((n-1))); do "$PQN" --node "$A" --wallet "$DN/v$i/key" bond --amount 1PQN >/dev/null & done; wait
+  for i in 0 1 2 3; do until [ "$(curl -sf "$A/v1/account/$(idof "$DN/v$i/key")" | python3 -I -c "import json,sys;print(int(json.load(sys.stdin)['liquid'])>101000000)")" = True ]; do sleep 2; done; done
+  for i in $(seq 0 $((n-1))); do "$PQN" --node "$A" --wallet "$DN/v$i/key" bond --amount 1PQN --wait >/dev/null & done; wait
   local h; h=$(H 0); local boundary=$(( (h / 20 + 1) * 20 ))
   log "waiting for epoch boundary $boundary"
   "$PQN" --node "$A" wait-height "$((boundary + 1))" --timeout-s 1800 >/dev/null
   local nv; nv=$(curl -sf "$A/v1/status" | python3 -I -c "import json,sys;d=json.load(sys.stdin);print(len(d['validators']),d['mode'])")
   log "active set now: $nv"
-  case "$nv" in "$n stake"|"4 bootstrap") ;; *) [ "$n" -eq 4 ] || { echo "stake transition to $n failed: $nv"; exit 1; } ;; esac
+  case "$nv" in "$n stake") ;; *) echo "stake transition to $n failed: $nv"; exit 1;; esac
+  log "creating $SENDERS funded ML-DSA-44 sender accounts (secrets stay in $DN)"
+  "$BIN/pqn-bench" accounts --node "$A" $(for i in 0 1 2 3; do echo --funder "$DN/v$i/key"; done) --count "$SENDERS" --amount 2000000 --out "$DN/accounts.secret" >>"$RES/run.log" 2>&1
   stop_net
+  mkdir -p "$DN/golden"; for i in $(seq 0 $((n-1))); do cp -R "$DN/v$i/data" "$DN/golden/v$i"; done
+  wipe_data
+  du -sh "$DN/golden" | tee -a "$RES/run.log"
   echo "$nv" >"$DN/ready"
 }
 
 for N in $VALS; do
-  DN="$ROOT/devnet-bench-$N"
+  DN="$PQN_DATA/devnet-bench-$N"; NV=$N
+  guard_disk
   if [ ! -f "$DN/ready" ]; then log "== setting up $N-validator network"; setup_validators "$N"; fi
   for W in $WANS; do
     RTT=${W%/*}; LOSS=${W#*/}
     TAG="v$N-rtt$RTT-loss$LOSS"
-    todo=0; for R in $RATES; do [ -f "$RES/$TAG/rate$R/summary.json" ] || todo=1; done
-    [ $todo = 1 ] || continue
-    log "== $TAG: starting nodes"
-    start_net "$N" "$RTT" "$LOSS"
-    sleep 8
-    if [ ! -f "$DN/accounts.secret" ]; then
-      log "creating $SENDERS funded sender accounts (secrets stay in $DN)"
-      "$BIN/pqn-bench" accounts --node "$(api 0)" $(for i in 0 1 2 3; do echo --funder "$DN/v$i/key"; done) --count "$SENDERS" --amount 3000000 --out "$DN/accounts.secret" >>"$RES/run.log" 2>&1
-    fi
-    NODES=$(for i in 0 1 2 3; do printf '%s,' "$(api $i)"; done); NODES=${NODES%,}
     for R in $RATES; do
       O="$RES/$TAG/rate$R"; [ -f "$O/summary.json" ] && continue
-      mkdir -p "$O"; log "-- $TAG rate $R TPS for $DUR s"
+      guard_disk
+      mkdir -p "$O"; log "-- $TAG rate $R TPS for $DUR s (fresh copy of the setup chain)"
+      restore_golden; start_net "$N" "$RTT" "$LOSS"; sleep 6
+      NODES=$(for i in 0 1 2 3; do printf '%s,' "$(api $i)"; done); NODES=${NODES%,}
       "$BIN/pqn-bench" l1 --nodes "$NODES" --accounts "$DN/accounts.secret" --rate "$R" --duration "$DUR" --out "$O" --seed "$((N*1000+RTT*10+LOSS+R))" \
         --label "$TAG rate $R" $(for i in $(seq 0 $((N-1))); do echo --pid "$DN/v$i/pid" --data "$DN/v$i/data"; done) --drain 90 >"$O.stdout" 2>>"$RES/run.log" || log "run failed (kept): $TAG rate $R"
-      python3 -I -c "import json;d=json.load(open('$O/summary.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass']))" | tee -a "$RES/run.log" || true
+      stop_net
+      for i in $(seq 0 $((N-1))); do du -sk "$DN/v$i/data"; done | awk '{s+=$1} END {print "{\"node_data_kb_total\":" s ",\"nodes\":" NR "}"}' >"$O/storage.json"
+      wipe_data
+      python3 -I -c "import json;d=json.load(open('$O/summary.json'));s=json.load(open('$O/storage.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s  data %.1f MB/node'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass'],s['node_data_kb_total']/1024/s['nodes']))" | tee -a "$RES/run.log" || true
     done
-    stop_net
   done
 done
 
-# L2 channel sweep on the 4-validator network.
-DN="$ROOT/devnet-bench-4"
+# L2 sweeps on the 4-validator network.
+DN="$PQN_DATA/devnet-bench-4"; NV=4
 if [ -f "$DN/ready" ]; then
-  start_net 4 0 0; sleep 8
+  restore_golden; start_net 4 0 0; sleep 6
   for P in $L2; do
     O="$RES/l2/pairs$P"; [ -f "$O/summary.json" ] && continue
     mkdir -p "$O"; log "-- L2 $P channels x 200 updates"
     "$BIN/pqn-bench" channels --node "$(api 0)" $(for i in 0 1 2 3; do echo --funder "$DN/v$i/key"; done) --pairs "$P" --updates 200 --no-settle --out "$O" --label "L2 pairs $P" >"$O.stdout" 2>>"$RES/run.log" || log "L2 run failed: $P"
   done
-  stop_net
+  O="$RES/l2/hops"; if [ ! -f "$O/summary.json" ]; then mkdir -p "$O"; log "-- L2 multi-hop routing"
+    "$BIN/pqn-bench" hops --node "$(api 0)" $(for i in 0 1 2 3; do echo --funder "$DN/v$i/key"; done) --payments 2000 --out "$O" --label "hops" >"$O.stdout" 2>>"$RES/run.log" || log "hops failed"; fi
+  stop_net; wipe_data
 fi
 python3 -I "$ROOT/benchmarks/report.py" "$RES" | tee "$RES/REPORT.md"
 log "benchmark complete: $RES"

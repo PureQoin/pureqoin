@@ -7,7 +7,7 @@
 #  4 crash (SIGKILL) mid-height + restart         8 malformed / oversize / wrong-chain frames
 #  9 equivocation detected + evidence tx          10 malformed / unknown-suite / overflow txs
 set -euo pipefail
-export DEVNET="$(cd "$(dirname "$0")/.." && pwd)/devnet-faults" P2P_BASE=28600 HTTP_BASE=29600
+export DEVNET="${PQN_DATA:-$HOME/.pureqoin-data}/devnet-faults" P2P_BASE=28600 HTTP_BASE=29600
 source "$(dirname "$0")/common.sh"
 ensure_built
 EVID="${EVID:-$ROOT/evidence/latest}"; mkdir -p "$EVID"; OUT="$EVID/faults.json"; echo '{}' >"$OUT"
@@ -21,7 +21,7 @@ start() { # idx "peer idx list" [extra args]
   local pa=""; for j in $peers; do pa="$pa --peer 127.0.0.1:$((P2P_BASE + j))"; done
   local ka=""; [ -d "$d/key" ] && ka="--key $d/key"
   nohup "$NODE" --genesis "$DEVNET/genesis.json" --listen "127.0.0.1:$((P2P_BASE + i))" --http "127.0.0.1:$((HTTP_BASE + i))" \
-    --data "$d/data" $ka $pa "$@" >>"$d/node.log" 2>&1 &
+    --data "$d/data" $ka $pa --heartbeat-ms 2000 "$@" >>"$d/node.log" 2>&1 &
   echo $! >"$d/pid"; disown $! 2>/dev/null || true
 }
 stop() { local d="$DEVNET/v$1"; [ -f "$d/pid" ] && { kill "${2:--TERM}" "$(cat "$d/pid")" 2>/dev/null || true; rm -f "$d/pid"; }; sleep 0.5; }
@@ -94,19 +94,23 @@ R=$(python3 -I "$ROOT/tests/net_faults.py" bad_txs "127.0.0.1:$P2P_BASE" "$(api 
 record bad_txs "$R"; echo "$R" | grep -q '"ok": true' || { echo FAIL; exit 1; }
 
 log "9. equivocation: v3 signs two conflicting prevotes for the current height"
-HN=$(( $(H 0) + 1 ))
-"$PQN" --node "$(api 3)" --wallet "$DEVNET/v3/key" debug-equivocate --height "$HN" --round 7 >"$DEVNET/equiv.lines"
-python3 -I "$ROOT/tests/net_faults.py" equivocate "127.0.0.1:$P2P_BASE" "$(api 0)" "$DEVNET/equiv.lines" >/dev/null || true
-sleep 3
-det=$(grep -h "EQUIVOCATION detected" "$DEVNET"/v0/node.log | tail -1)
+det=""
+for attempt in 1 2 3 4 5; do  # blocks are fast: sign for the next height and retry if it passed already
+  HN=$(( $(H 0) + 1 ))
+  "$PQN" --node "$(api 3)" --wallet "$DEVNET/v3/key" debug-equivocate --height "$HN" --round 7 >"$DEVNET/equiv.lines"
+  python3 -I "$ROOT/tests/net_faults.py" equivocate "127.0.0.1:$P2P_BASE" "$(api 0)" "$DEVNET/equiv.lines" >/dev/null || true
+  sleep 1
+  det=$(grep -h "EQUIVOCATION detected" "$DEVNET"/v0/node.log | tail -1 || true)
+  [ -n "$det" ] && break
+done
 echo "$det"; [ -n "$det" ] || { echo "FAIL: not detected"; exit 1; }
 record equivocation_detected "\"$(echo "$det" | sed 's/"//g')\""
 ls "$DEVNET/v0/data/evidence/" | head -3
 # The detecting validator submits an evidence tx (zero slash in bootstrap: no bond; offence recorded).
 t0=$SECONDS; found=0
 while [ $((SECONDS - t0)) -lt 60 ]; do
-  n=$(curl -sf "$(api 0)/v1/state/$(H 0)" | python3 -I -c "import json,sys;print(len(json.load(sys.stdin)['state'][8]))")
-  [ "$n" -ge 1 ] && { found=1; break; }; sleep 2
+  n=$(curl -sf "$(api 0)/v1/state/$(H 0)" | python3 -I -c "import json,sys;d=json.load(sys.stdin);print(len(d['state'][9]) if 'state' in d else -1)" || echo -1)
+  [ "$n" -ge 1 ] && { found=1; break; }; sleep 1
 done
 record evidence_offences_in_state "$n"; [ "$found" = 1 ] || { echo "FAIL: evidence not recorded"; exit 1; }
 

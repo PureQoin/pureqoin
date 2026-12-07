@@ -1,0 +1,134 @@
+{
+ "model_bundle": "30fd15d89ae0dbdefa9038faa78536cbf4af5966032fb5cd3ebea343b5bba51a19bf7676bdedb337bf4271fd956269bd1a1583a5e88a6ff75b69740f22ca4b2f62095ea1a36024cdcbae9bfd9a58652b3282f2563001f8ecced0cb631fa3af67c647318be4a347eeae364ad038d4aa8048d054019027ac7ad631013f23de4d02",
+ "sat_job_open": {
+  "block_id": "cf2536c1605cd2a77d6b4b98e176a1ec9e31043f0aa3d3f5fef636c499d62f1b1f299490c6110ee00d4f2e89fb97e586a961a685a096fb773200dc20924ba91ccaaabeb579fa1bd65dacd0393790e8ab133f7b95a989acbe9f7fa6166b04a1b783c9a69ba679f9d08eb6b578da05a6e3d3d3a5f3b19937fa20a012fa748cc474",
+  "finality": "final",
+  "height": 19,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "d1d71b2636960c7bd7be8adad8b98b12edfa861bf7b2e105f82ec0f9484c70ef28bceb903ec38df68281d0e5fd19b71ff0b03a77a937583e1963908fbf6b83d776d0e8ea7a27bf49aea30e940fa347b50e64b369810799dc927d1bafc869c962d4be9521a16a3e0e62d444f984bf92a68cc1e6a5baf4e3c9bf829bd2c2b8c810"
+ },
+ "sum_job_open": {
+  "block_id": "917333c2f1fb490d5142c657d45b75309a9845c0f1ed00eabe11bfb0a0a3e14c9e738f9b5fd068a8aab2ca240ac7df2fa1e52e7d1c7f858d568e81fa5afde676ca9ddbda94ba3c6d83b2f80da94beaae3471dc157661ead0dff3bdca21421403176f1551173b9e4c6b5e987fe6c841d475e54daa65650030098a312984cffa0a",
+  "finality": "final",
+  "height": 17,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "a67f4dba8249a03d04d835baf3b558444473b36799da48218b459c10aeb8d4f6699e6a79bd348624d3decda30770689edd670cf4f606ae250020b962f9b13eea0bfaf32d1259f8cc2291a2585a3fa2e5b6260d626410fcfed2803da0ae3736ea34ad6b791db1f298571666c7895fe0f01c588887ad89658862637f5d4f410c4a"
+ },
+ "executors": [
+  {
+   "role": "worker",
+   "executor": "sum-v1",
+   "exec_ms": 0,
+   "exec_cpu_ms": 0,
+   "verdict": null,
+   "reason": null,
+   "verify_ms": null,
+   "verify_cpu_ms": null,
+   "finalized_height": 18,
+   "detail": {
+    "rows": 120
+   }
+  },
+  {
+   "role": "worker",
+   "executor": "sat-v1",
+   "exec_ms": 854,
+   "exec_cpu_ms": 853,
+   "verdict": null,
+   "reason": null,
+   "verify_ms": null,
+   "verify_cpu_ms": null,
+   "finalized_height": 20,
+   "detail": {
+    "clauses": 12000,
+    "vars": 1500
+   }
+  },
+  {
+   "role": "worker",
+   "executor": "infer-v1",
+   "exec_ms": 1754,
+   "exec_cpu_ms": 4751,
+   "verdict": null,
+   "reason": null,
+   "verify_ms": null,
+   "verify_cpu_ms": null,
+   "finalized_height": 23,
+   "detail": {
+    "output_tokens": 48,
+    "prompt_tokens": 18,
+    "tampered": false
+   }
+  },
+  {
+   "role": "verifier",
+   "executor": null,
+   "exec_ms": null,
+   "exec_cpu_ms": null,
+   "verdict": "pass",
+   "reason": null,
+   "verify_ms": 263,
+   "verify_cpu_ms": 1812,
+   "finalized_height": 25,
+   "detail": null
+  },
+  {
+   "role": "worker",
+   "executor": "infer-v1",
+   "exec_ms": 1782,
+   "exec_cpu_ms": 4651,
+   "verdict": null,
+   "reason": null,
+   "verify_ms": null,
+   "verify_cpu_ms": null,
+   "finalized_height": 28,
+   "detail": {
+    "output_tokens": 48,
+    "prompt_tokens": 18,
+    "tampered": true
+   }
+  },
+  {
+   "role": "verifier",
+   "executor": null,
+   "exec_ms": null,
+   "exec_cpu_ms": null,
+   "verdict": "fail",
+   "reason": "position 24: token 1370 trails the best logit by 36.6051",
+   "verify_ms": 278,
+   "verify_cpu_ms": 1847,
+   "finalized_height": 30,
+   "detail": null
+  },
+  {
+   "role": "worker",
+   "executor": "infer-v1",
+   "exec_ms": 1773,
+   "exec_cpu_ms": 4740,
+   "verdict": null,
+   "reason": null,
+   "verify_ms": null,
+   "verify_cpu_ms": null,
+   "finalized_height": 33,
+   "detail": {
+    "output_tokens": 48,
+    "prompt_tokens": 18,
+    "tampered": false
+   }
+  }
+ ],
+ "rejections": [
+  "substituted-worker",
+  "wrong-result",
+  "duplicate-claim",
+  "wrong-assignment"
+ ],
+ "inference": {
+  "honest": "paid after passing the teacher-forced check",
+  "cheater": "failed the check, collateral to sponsor",
+  "unsampled": "paid without a check (check_ppm 0)",
+  "note": "spot checks are probabilistic and economically enforced, not a cryptographic proof of computation"
+ }
+}

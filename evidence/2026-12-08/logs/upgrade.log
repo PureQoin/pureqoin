@@ -1,0 +1,57 @@
+PENDING  dc43b86db6a17c705e8eb42d062afec74a33d85f9ff5d0cf4561b09a09110f5aa4c08859c6786667f093751dd924c93e4a4ab29b65faba19794f2bc2713818a4e49f3a2abbb4ce51d3c8f7f0317a7827728b423f760af96923dffd971aa2ca00fadc0578067b31e2e81ce0c7688061f56f75b581169d000a640f9f4da5632602 (admitted to mempool — not final)
+PENDING  dc86c5361c17f4532393955d27382dbbeb41795c5b8de3f561ab6bda7a84e5de1a02ffe66d81783b6611a5469e02e75dd9c154e38157bb90a1736d15a1d417f09cab2f75014a5c9344a19ba21a10c96aff6043c8fef0733b18f52903dd4c91c5688ec7e867c00482021b6a251090b8f5ca59953b581ba93907f5bfcb92e85300 (admitted to mempool — not final)
+carol suites ['ML-DSA-44'] recovery commitment 547a95d422c38ffca8fab786..
+
+[1;36m== rotate carol: ML-DSA-44 -> hybrid AND policy SLH-DSA-SHAKE-256s + ML-DSA-65 (consent by the new keys)[0m
+PENDING  415e25ef647e34c31ff28017ea70c5912343b0a61dc6ebb072268000e4dd188d1e0c2e435f2625fb20cad78111821c9cb74c79253e6ea8265ce40a8078026d1d7f2ecd96af43980385eff3b5fbf56f38d1ec3331fa0b5e8d0fa82f11160647f522a077e14d4e2773408b1e0265a58c521a9e8cebf9524b7c955baaa33cd90e38 (admitted to mempool — not final)
+{"block_id":"13045e12dede75c3a1470c9d196e89fa96fb611ffbdf2dc1d9b7b5d7695247fc68f5228b5e4b690589162fccf339ec040a3473ce652ba267d0c1fc5d32e3380fb0b822b637af06280abc700090ecccd2eb79c335b366cf49448898db0a2470861614a3e50a157d406994ddaf2dd2acb0ff82726b4b392b27d5c5349200a92a5f","finality":"final","height":37,"qc_signatures":3,"status":"FINALIZED","txid":"415e25ef647e34c31ff28017ea70c5912343b0a61dc6ebb072268000e4dd188d1e0c2e435f2625fb20cad78111821c9cb74c79253e6ea8265ce40a8078026d1d7f2ecd96af43980385eff3b5fbf56f38d1ec3331fa0b5e8d0fa82f11160647f522a077e14d4e2773408b1e0265a58c521a9e8cebf9524b7c955baaa33cd90e38"}
+{"old_key_archived":"~/.pureqoin-data/devnet/wallets/carol/secret.key.v0","policy_version":1,"rotated":true,"suites":"2,4"}
+policy_version 1 suites ['SLH-DSA-SHAKE-256s', 'ML-DSA-65']
+
+[1;36m== old ML-DSA-44 key must be rejected[0m
+rejected as expected (obsolete-policy): "reason":"bad witness (policy sunset? use recover)"
+
+[1;36m== hybrid policy spends (both signatures required)[0m
+PENDING  cd686c65642f98c28a92a07c0338301600da58f77ca8a2581d75e4e215bf0a1236c7349ba9073fbda7f7c67b8548f0ae54b509a55dfa289bbb06c4e309d125ad37577839a7ea2181610339524dbc9653cd1ec86b08ff772cea3a44f5035ffc9fd1487e79e570b36d78315ca0eaf76e71a5cff8d9049d862c770baecd6edd4dba (admitted to mempool — not final)
+hybrid payment finalized
+
+[1;36m== lost key: carol deletes her everyday keys and recovers with the OFFLINE recovery key[0m
+PENDING  edda3baea511c5d7a6caae44e809c44097c04f702d5af56205b6cec35230b7799545908a771ea37c707ee41373b7ed73b820448d0bd8e034a07d3d53b104dc7daf3437166f8c1e1265d51c76b1ab98e5b647882bc0dcc82fe6de95c50ef11e1fc19a644c37ccfb61bfbff11c7f875e454f8bf4d37b6eb37174291c23d49b5c28 (admitted to mempool — not final)
+{"account":"7eadb2805c8519ea4b5773daa55e9aeab0429066fab8e1436359008df663ca6a","policy_version":2,"recovered":true,"suites":"3"}
+rejected as expected (lost-key-after-recovery): "reason":"bad witness (policy sunset? use recover)"
+PENDING  c6f22d769a7e116ba84f58be84061c5c079e1700f5d2d8ace0877472ec28fdfded682c8853bee5c5aa8a9cb2e69936bab26be25cc50e7e6993374b09c87bd0b5a8a8433a3fd4979797e6e81660b850c925a8ce6c8e502e92c94678b4538e87089428ab6b499d68cca35fe5e6250c53d18222b41286d29541c2f2a3b4c25b7667 (admitted to mempool — not final)
+recovered account spends with its new keys
+
+[1;36m== change the recovery commitment (requires the current recovery key)[0m
+rejected as expected (recovery-change-without-old-key): "reason":"invalid: changing a recovery commitment requires the current recovery key"
+PENDING  db83c46977a5f4de696341f292e6d72e70dc00dcc68a36ab2b10f00212355a79b0df215210301b88707fb671005765c7420c35616eb0f833621680ed4dc417de64203bcffbefdb8d5ffc03917be53fee4092ae742d55abe0c07e89b5ffa56436a3cd950519a4c77a1bc8062e73f708146eab2afd73254fd995058316d9e13b1c (admitted to mempool — not final)
+{"block_id":"9e335c7085f3bbb928c680a8c5ad24b1c0a58955c2a442b69d6a70015dca7e4626369af50cb335cc146af80df2662c7a86bbf7f5bb531b66c7a563b36e0c84851818fc3c65d7e078234146dfeee204179fec906cba25dc1793e7971868ab756c94a11be35ea5058576ca6e99263f5de4aebc7bac739d442040a9e140bb07b074","finality":"final","height":41,"qc_signatures":3,"status":"FINALIZED","txid":"db83c46977a5f4de696341f292e6d72e70dc00dcc68a36ab2b10f00212355a79b0df215210301b88707fb671005765c7420c35616eb0f833621680ed4dc417de64203bcffbefdb8d5ffc03917be53fee4092ae742d55abe0c07e89b5ffa56436a3cd950519a4c77a1bc8062e73f708146eab2afd73254fd995058316d9e13b1c"}
+rejected as expected (old-recovery-key-retired): "reason":"invalid: recovery policy does not match the account's commitment"
+
+[1;36m== encrypted backup (Argon2id + AES-256-GCM) and restore[0m
+{"aead":"AES-256-GCM","backup":"~/.pureqoin-data/devnet/wallets/carol.backup","kdf":"argon2id v19 m=64MiB t=3 p=1"}
+{"id":"7eadb2805c8519ea4b5773daa55e9aeab0429066fab8e1436359008df663ca6a","restored":"~/.pureqoin-data/devnet/wallets/carol-restored"}
+restored secret identical
+rejected as expected (wrong-backup-secret): 
+
+[1;36m== offline signing: online builds unsigned tx, offline (restored) wallet checks chain/fields and signs[0m
+unsigned transaction written to ~/.pureqoin-data/devnet/wallets/unsigned.tvk (move to the offline signer)
+rejected as expected (wrong-chain-offline): 
+=== OFFLINE SIGNER: verify on this trusted display ===
+chain     : 1ac977df654fcbf38e51fb3cf97e5d1de3505e36e19efdf6b01ad57d924e599ef62d97115ae05124d7bfc71095ea0347633bb3a9a6496b449445e7107f35f015a9bb034d1b50c3bb81744828a0ca6f4b17f15c8b22743b9b99bb6cc2629bd1688fa24b0e06e4711171d042f064cdcd5756314ce520ed75fff683160fa8553d7a
+type      : pay
+from      : tvkt:1ac977df654fcbf38e51fb3cf97e5d1de3505e36e19efdf6b01ad57d924e599ef62d97115ae05124d7bfc71095ea0347633bb3a9a6496b449445e7107f35f015a9bb034d1b50c3bb81744828a0ca6f4b17f15c8b22743b9b99bb6cc2629bd1688fa24b0e06e4711171d042f064cdcd5756314ce520ed75fff683160fa8553d7a:7eadb2805c8519ea4b5773daa55e9aeab0429066fab8e1436359008df663ca6a:0bfe570b
+to        : tvkt:1ac977df654fcbf38e51fb3cf97e5d1de3505e36e19efdf6b01ad57d924e599ef62d97115ae05124d7bfc71095ea0347633bb3a9a6496b449445e7107f35f015a9bb034d1b50c3bb81744828a0ca6f4b17f15c8b22743b9b99bb6cc2629bd1688fa24b0e06e4711171d042f064cdcd5756314ce520ed75fff683160fa8553d7a:6f2d482737b6e8d48263e2e7edafc3ad764db139498b4e6668d78da3bc09ed87:5ee3e703
+amount    : 0.00002000 PQN
+fee       : 0.00001000 PQN
+nonce     : 6   expiry height: 241
+policy    : v2 suites ["ML-DSA-44"]
+note      : offline signing is NOT offline settlement; finality requires the network
+signed transaction written to ~/.pureqoin-data/devnet/wallets/signed.tvk
+PENDING  9eff3ba96c8a61a37713fb1946b7514e4365d70253c049ccf9bd102a5a0f8da761e4b66ddd5151c4c5787a13fdf53b86b56f9290f2bb35c3b27a2de0b149c5feea692c6e6d5429fcd14b29730af5d533c036fbc8dfe37a9e7d4feeee0df04955451aad74e5e7c6a1303e5f77c417a02b4bee730faa9022ba8e878bae3c26c7a4 (admitted to mempool — not final)
+{"block_id":"5692d0141e27bdd0a072ac9f9efd3d161ce8e53496cdc63a73c90a2d38e62a90aa5ac667ba755b0d932bfaa5b59ee960331957f168a198d0188cd68ec7b8800987eb5bd775f1015612dbb07458f45fa657703cfc836f018cd27c3bfc5c43c3f1cbafd17dcf6f9d77d1fcb62c566346318108d285ec1a8afc41432ac76c524d39","finality":"final","height":42,"qc_signatures":3,"status":"FINALIZED","txid":"9eff3ba96c8a61a37713fb1946b7514e4365d70253c049ccf9bd102a5a0f8da761e4b66ddd5151c4c5787a13fdf53b86b56f9290f2bb35c3b27a2de0b149c5feea692c6e6d5429fcd14b29730af5d533c036fbc8dfe37a9e7d4feeee0df04955451aad74e5e7c6a1303e5f77c417a02b4bee730faa9022ba8e878bae3c26c7a4"}
+
+[1;36m== dual commitment check: recompute both SHA-512 and SHA3-512 halves of the tip state root[0m
+height 42 sha512 half 9949504987886997.. sha3-512 half e17ea52163e2a329.. both match
+
+[1;36m== upgrade OK[0m

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Crypto dependency audit (evidence for "no lattice / no classical fallback").
+# Crypto dependency audit (TVK/2): evidence for "no classical fallback; only the
+# five registry algorithms (ML-DSA-44/65/87, SLH-DSA-SHA2-256f/SHAKE-256s) reach OpenSSL".
 #  1. Every crate in the build graph whose name suggests cryptography.
-#  2. Absence of TLS / ECC / RSA / lattice crates.
+#  2. Absence of TLS / ECC / RSA crates and of any second PQ signature implementation.
 #  3. The only algorithm names passed to OpenSSL (static FFI strings).
 #  4. Dynamic check: libcrypto symbols actually imported by the binaries.
 set -euo pipefail
@@ -14,7 +15,7 @@ echo "## forbidden families present? (expect none)"
 if cargo tree --workspace -e normal --prefix none 2>/dev/null | grep -iE "^(ring|rustls|ecdsa|ed25519|x25519|curve25519|p256|p384|k256|rsa|ml-kem|ml-dsa|pqcrypto|kyber|dilithium|openssl-sys|native-tls)( |$)"; then echo "FOUND"; exit 1; else echo "none"; fi
 echo
 echo "## algorithm names passed to OpenSSL (core/src/crypto.rs)"
-grep -oE 'c"SLH-DSA[^"]*"' core/src/crypto.rs | sort -u
+grep -oE 'c"(SLH|ML)-DSA[^"]*"' core/src/crypto.rs | sort -u
 echo "other EVP fetch/new_from_name call sites use only Suite::alg_name():"
 grep -nE "EVP_(SIGNATURE_fetch|PKEY_CTX_new_from_name|PKEY_new_raw_(public|private)_key_ex)\(" core/src/crypto.rs | grep -v "^.*fn " | sed 's/^/  /'
 echo

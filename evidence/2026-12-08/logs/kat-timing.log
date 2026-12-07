@@ -1,0 +1,14 @@
+   Compiling tvk v0.1.0 (~/Documents/kratt/pureqoin/pureqoin/core)
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.73s
+     Running tests/kat.rs (target/release/build/tvk/6e6a4ec8cdadbc93/out/kat-6e6a4ec8cdadbc93)
+
+running 1 test
+SLH-DSA-SHA2-256f: sign 29.243 ms, verify 0.638 ms (incl. key load; sig 49856 B, pk 64 B)
+SLH-DSA-SHAKE-256s: sign 532.152 ms, verify 0.740 ms (incl. key load; sig 29792 B, pk 64 B)
+ML-DSA-44: sign 0.241 ms, verify 0.067 ms (incl. key load; sig 2420 B, pk 1312 B)
+ML-DSA-65: sign 0.422 ms, verify 0.079 ms (incl. key load; sig 3309 B, pk 1952 B)
+ML-DSA-87: sign 0.455 ms, verify 0.121 ms (incl. key load; sig 4627 B, pk 2592 B)
+test timing_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 3.56s
+

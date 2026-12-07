@@ -1,4 +1,4 @@
-//! `pqn` — PureQoin command-line wallet and tools (TVK/1, test networks only).
+//! `pqn` — PureQoin command-line wallet and tools (TVK/2, test networks only).
 //!
 //! Secrets stay in the local wallet directory (mode 0600) and are never sent to
 //! a node. "Admitted" (HTTP 202) is shown as PENDING; only a finalized block
@@ -17,9 +17,11 @@ use tvk::crypto::Suite;
 use tvk::keyfile::Identity;
 use tvk::ledger::{self, ChanState, Kind, Tx};
 use tvk::state::{self, Job};
+#[allow(unused_imports)]
+use tvk::crypto::KeySet;
 
 #[derive(Parser)]
-#[command(name = "pqn", about = "PureQoin (PQN) wallet & tools — TVK/1 test networks only", version)]
+#[command(name = "pqn", about = "PureQoin (PQN) wallet & tools — TVK/2 test networks only", version)]
 struct Cli {
     /// Node read API.
     #[arg(long, global = true, default_value = "http://127.0.0.1:27600", env = "PQN_NODE")]
@@ -37,16 +39,35 @@ enum Cmd {
     Keygen {
         #[arg(long)]
         out: PathBuf,
-        /// Suites: 1 (SLH-DSA-SHA2-256f), 2 (SLH-DSA-SHAKE-256s) or 1,2.
-        #[arg(long, default_value = "1,2")]
+        /// Account suites: 3 (ML-DSA-44, everyday, default), 4 (ML-DSA-65), 5 (ML-DSA-87),
+        /// 1 (SLH-DSA-SHA2-256f), 2 (SLH-DSA-SHAKE-256s); two entries = AND policy (e.g. 2,4).
+        #[arg(long, default_value = "3")]
         suites: String,
+        /// Generate a validator identity (vote key ML-DSA-87 + anchor keys SLH-DSA 1,2).
+        #[arg(long)]
+        validator: bool,
+        /// Also generate a hash-based recovery key into this directory (keep it OFFLINE).
+        #[arg(long)]
+        recovery_out: Option<PathBuf>,
+        /// Recovery key suites (hash-based only).
+        #[arg(long, default_value = "2")]
+        recovery_suites: String,
     },
-    /// Assemble a genesis manifest from four identity.pub files.
+    /// Assemble a genesis manifest from four validator identity.pub files.
     Genesis {
         #[arg(long)]
         label: String,
         #[arg(long)]
         out: PathBuf,
+        /// Genesis time (ms since epoch; default: now).
+        #[arg(long)]
+        time: Option<u64>,
+        #[arg(long, default_value_t = 300_000)]
+        anchor_ms: u64,
+        #[arg(long, default_value_t = 600_000)]
+        dispute_ms: u64,
+        #[arg(long, default_value_t = 600_000)]
+        verify_ms: u64,
         pubs: Vec<PathBuf>,
     },
     /// Show chain status.
@@ -80,7 +101,50 @@ enum Cmd {
         #[arg(long)]
         wait: bool,
     },
-    /// Add a second signature suite (single -> dual) or switch suite.
+    /// Set (or change, with --recovery) the account's recovery commitment.
+    SetRecovery {
+        /// Directory of the NEW recovery key (its commitment is registered).
+        #[arg(long)]
+        new: Option<PathBuf>,
+        /// Current recovery key directory (needed to change an existing commitment).
+        #[arg(long)]
+        recovery: Option<PathBuf>,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Regain control with the offline recovery key: new keys replace the account policy.
+    Recover {
+        /// Recovery key directory.
+        #[arg(long)]
+        recovery: PathBuf,
+        /// Suites of the new account keys (e.g. "3" or "2,4").
+        #[arg(long, default_value = "3")]
+        to: String,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Declare validator keys (vote ML-DSA-87, anchor SLH-DSA 1,2) before bonding.
+    ValidatorKeys {
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Submit a sunset for a suite, signed by validator anchor keys (directories).
+    Sunset {
+        #[arg(long)]
+        suite: String,
+        /// Validator wallet directories whose anchor keys sign the sunset.
+        #[arg(long = "signer", required = true)]
+        signers: Vec<PathBuf>,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Wait until a finalized transaction is anchored (hash-based certificate).
+    WaitAnchored {
+        txid: String,
+        #[arg(long, default_value_t = 900)]
+        timeout_s: u64,
+    },
+    /// Change account keys (any live policy; consent by the new keys).
     Rotate {
         /// Resulting suites, e.g. "1,2".
         #[arg(long)]
@@ -145,7 +209,7 @@ enum Cmd {
 
 #[derive(Subcommand)]
 enum JobCmd {
-    /// Sponsor a sum-v1 job for a reserved worker.
+    /// Sponsor a sum-v1 job (rows file) for a reserved worker.
     Open {
         #[arg(long)]
         worker: String,
@@ -156,18 +220,84 @@ enum JobCmd {
         reward: String,
         #[arg(long, default_value = "0")]
         matching: String,
-        #[arg(long, default_value_t = 200)]
-        deadline_blocks: u64,
+        #[arg(long, default_value_t = 600)]
+        deadline_s: u64,
         #[arg(long)]
         wait: bool,
     },
-    /// Compute the job locally (allowlisted executor sum-v1) and claim it.
+    /// Sponsor a sat-v1 job (DIMACS CNF file): hard to solve, checked on chain.
+    OpenSat {
+        #[arg(long)]
+        worker: String,
+        #[arg(long)]
+        cnf: PathBuf,
+        #[arg(long)]
+        reward: String,
+        #[arg(long, default_value_t = 600)]
+        deadline_s: u64,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Sponsor an infer-v1 job (open-weight model inference, spot-checked).
+    OpenInfer {
+        #[arg(long)]
+        worker: String,
+        #[arg(long)]
+        verifier: String,
+        /// Model bundle identifier (256 hex), e.g. from `pqn-worker model-id`.
+        #[arg(long)]
+        model: String,
+        /// Prompt token IDs, comma-separated.
+        #[arg(long)]
+        prompt: String,
+        #[arg(long, default_value_t = 32)]
+        max_tokens: u64,
+        /// Check probability in parts per million (1000000 = always verify).
+        #[arg(long, default_value_t = 100_000)]
+        check_ppm: u64,
+        #[arg(long)]
+        reward: String,
+        #[arg(long, default_value = "0")]
+        collateral: String,
+        #[arg(long, default_value = "0")]
+        verify_fee: String,
+        #[arg(long, default_value_t = 900)]
+        deadline_s: u64,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Worker: accept an infer-v1 job (posts the collateral).
+    Accept {
+        #[arg(long)]
+        job: String,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Compute a sum-v1 or sat-v1 job locally and claim it.
     Work {
         #[arg(long)]
         job: String,
         /// Submit this result instead of the computed one (negative tests).
         #[arg(long)]
         force_result: Option<String>,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Claim with an explicit result (infer-v1: comma-separated token IDs).
+    Claim {
+        #[arg(long)]
+        job: String,
+        #[arg(long)]
+        tokens: String,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Verifier: submit a verdict (pass|fail) for a job in `verifying`.
+    Verify {
+        #[arg(long)]
+        job: String,
+        #[arg(long)]
+        verdict: String,
         #[arg(long)]
         wait: bool,
     },
@@ -232,6 +362,15 @@ enum ChanCmd {
     Settle {
         #[arg(long)]
         channel: String,
+        #[arg(long)]
+        wait: bool,
+    },
+    /// Reveal a hash-lock preimage on chain (any account; before the lock expires).
+    Reveal {
+        #[arg(long)]
+        channel: String,
+        #[arg(long)]
+        preimage: String,
         #[arg(long)]
         wait: bool,
     },
@@ -312,13 +451,29 @@ fn main() {
     let cli = Cli::parse();
     let c = Client::new(&cli.node);
     match cli.cmd {
-        Cmd::Keygen { out, suites } => {
-            let su = parse_suites(&suites);
-            let id = Identity::generate(&su).unwrap_or_else(|e| die(e));
+        Cmd::Keygen { out, suites, validator, recovery_out, recovery_suites } => {
+            let id = if validator { Identity::generate_validator() } else { Identity::generate(&parse_suites(&suites)) }.unwrap_or_else(|e| die(e));
+            tvk::crypto::Policy::parse(&id.policy().to_value()).unwrap_or_else(|e| die(format!("invalid policy: {e}")));
+            let mut commit = state::NONE.to_string();
+            if let Some(rdir) = recovery_out {
+                let rs = parse_suites(&recovery_suites);
+                if !rs.iter().all(|s| s.is_hash()) {
+                    die::<()>("recovery keys must be hash-based (suites 1 and/or 2)");
+                }
+                let rk = tvk::crypto::KeySet::generate(&rs).unwrap_or_else(|e| die(e));
+                commit = state::recovery_commitment(&rk.policy());
+                let rid = Identity { id: id.id.clone(), keys: rk, vote: None, anchor: None };
+                rid.save(&rdir).unwrap_or_else(|e| die(e));
+            }
             id.save(&out).unwrap_or_else(|e| die(e));
-            println!("{}", serde_json::json!({"id": id.id, "suites": suites, "identity": out.join("identity.pub"), "note": "share the address only after registration is finalized"}));
+            std::fs::write(out.join("recovery.commit"), format!("{commit}\n")).unwrap_or_else(|e| die(e));
+            println!("{}", serde_json::json!({
+                "id": id.id, "suites": id.policy().suites().iter().map(|s| s.display()).collect::<Vec<_>>(),
+                "validator": validator, "recovery": commit != state::NONE, "identity": out.join("identity.pub"),
+                "note": "share the address only after registration is finalized; keep the recovery key offline"
+            }));
         }
-        Cmd::Genesis { label, out, mut pubs } => {
+        Cmd::Genesis { label, out, time, anchor_ms, dispute_ms, verify_ms, mut pubs } => {
             if pubs.len() != 4 {
                 die::<()>("exactly four identity.pub files required");
             }
@@ -326,15 +481,23 @@ fn main() {
             let mut vals: Vec<(String, Value)> = pubs
                 .iter()
                 .map(|p| {
-                    let (id, pol) = tvk::keyfile::read_public(p).unwrap_or_else(|e| die(e));
-                    (id, pol.to_value())
+                    let (id, _pol, vk) = tvk::keyfile::read_public(p).unwrap_or_else(|e| die(e));
+                    let (v, a) = vk.unwrap_or_else(|| die(format!("{}: not a validator identity (keygen --validator)", p.display())));
+                    (id.clone(), Value::l(vec![Value::s(&id), v.to_value(), a.to_value()]))
                 })
                 .collect();
             vals.sort_by(|a, b| a.0.cmp(&b.0));
-            let gv = Value::l(vec![Value::s("1"), Value::s(&label), Value::l(vals.into_iter().map(|(id, p)| Value::l(vec![Value::s(id), p])).collect())]);
+            let t = time.unwrap_or_else(now_ms);
+            let gv = Value::l(vec![
+                Value::s("2"),
+                Value::s(&label),
+                Value::u(t),
+                Value::l(vec![Value::u(anchor_ms), Value::u(dispute_ms), Value::u(verify_ms)]),
+                Value::l(vals.into_iter().map(|(_, v)| v).collect()),
+            ]);
             let g = state::Genesis::parse(&gv).unwrap_or_else(|e| die(format!("invalid genesis: {e}")));
             tvk::keyfile::write_line(&out, &gv, false).unwrap_or_else(|e| die(e));
-            println!("{}", serde_json::json!({"chain": g.chain, "label": g.label, "genesis": out, "validators": g.validators.iter().map(|v| v.0.clone()).collect::<Vec<_>>()}));
+            println!("{}", serde_json::json!({"chain": g.chain, "label": g.label, "genesis": out, "genesis_time": t, "validators": g.validators.iter().map(|v| v.0.clone()).collect::<Vec<_>>()}));
         }
         Cmd::Status => println!("{}", serde_json::to_string_pretty(&c.status()).unwrap()),
         Cmd::Address => {
@@ -346,7 +509,8 @@ fn main() {
             let w = load_wallet(&cli.wallet);
             let st = c.status();
             let h: u64 = st["height"].as_u64().unwrap();
-            let u = Tx::unsigned(Kind::Register, &w.id, 0, h + 100, 0, vec![w.policy().to_value()]);
+            let rc = std::fs::read_to_string(cli.wallet.join("recovery.commit")).map(|x| x.trim().to_string()).unwrap_or_else(|_| state::NONE.into());
+            let u = Tx::unsigned(Kind::Register, &w.id, 0, h + 100, 0, vec![w.policy().to_value(), Value::s(&rc)]);
             let t = ledger::sign_tx(&w.keys, &c.chain(), u, Value::empty()).unwrap_or_else(|e| die(e));
             c.submit_and_report(&t, wait);
         }
@@ -371,6 +535,65 @@ fn main() {
             send(&c, &w, Kind::Unbond, vec![], wait);
         }
         Cmd::Rotate { to, wait } => rotate(&c, &cli.wallet, &to, wait),
+        Cmd::SetRecovery { new, recovery, wait } => {
+            let w = load_wallet(&cli.wallet);
+            let commit = match &new {
+                Some(d) => state::recovery_commitment(&load_wallet(d).policy()),
+                None => state::NONE.to_string(),
+            };
+            let extra = match &recovery {
+                Some(d) => {
+                    let r = load_wallet(d);
+                    let (nonce, pv, h) = c.next_nonce(&w.id);
+                    let u = Tx::unsigned(Kind::SetRecovery, &w.id, nonce, h + 100, pv, vec![Value::s(&commit)]);
+                    let rw = r.keys.sign("recovery", &c.chain(), &u).unwrap_or_else(|e| die(e));
+                    let t = ledger::sign_tx(&w.keys, &c.chain(), u, Value::l(vec![r.policy().to_value(), rw])).unwrap_or_else(|e| die(e));
+                    c.submit_and_report(&t, wait);
+                    std::fs::write(cli.wallet.join("recovery.commit"), format!("{commit}\n")).ok();
+                    return;
+                }
+                None => Value::empty(),
+            };
+            let t = build_signed(&c, &w, Kind::SetRecovery, vec![Value::s(&commit)], extra);
+            c.submit_and_report(&t, wait);
+            std::fs::write(cli.wallet.join("recovery.commit"), format!("{commit}\n")).ok();
+        }
+        Cmd::Recover { recovery, to, wait } => recover(&c, &cli.wallet, &recovery, &to, wait),
+        Cmd::ValidatorKeys { wait } => {
+            let w = load_wallet(&cli.wallet);
+            let vote = tvk::crypto::KeySet::generate(&[Suite::MlDsa87]).unwrap_or_else(|e| die(e));
+            let anchor = tvk::crypto::KeySet::generate(&[Suite::Sha2_256f, Suite::Shake256s]).unwrap_or_else(|e| die(e));
+            let (nonce, pv, h) = c.next_nonce(&w.id);
+            let u = Tx::unsigned(Kind::ValidatorKeys, &w.id, nonce, h + 100, pv, vec![vote.policy().to_value(), anchor.policy().to_value()]);
+            let chain = c.chain();
+            let vw = vote.sign("consent", &chain, &u).unwrap_or_else(|e| die(e));
+            let aw = anchor.sign("consent", &chain, &u).unwrap_or_else(|e| die(e));
+            // Persist the keys BEFORE submitting so they cannot be lost.
+            let nw = Identity { id: w.id.clone(), keys: w.keys, vote: Some(vote), anchor: Some(anchor) };
+            nw.save(&cli.wallet).unwrap_or_else(|e| die(e));
+            let t = ledger::sign_tx(&nw.keys, &chain, u, Value::l(vec![vw, aw])).unwrap_or_else(|e| die(e));
+            c.submit_and_report(&t, wait);
+        }
+        Cmd::Sunset { suite, signers, wait } => {
+            let w = load_wallet(&cli.wallet);
+            let su = Suite::from_str(&suite).unwrap_or_else(|e| die(e));
+            let chain = c.chain();
+            let obj = Value::l(vec![Value::s(su.id())]);
+            let mut sigs: Vec<(String, Value)> = signers
+                .iter()
+                .map(|d| {
+                    let v = load_wallet(d);
+                    let ak = v.anchor.as_ref().unwrap_or_else(|| die(format!("{}: no anchor keys", d.display())));
+                    (v.id.clone(), ak.sign("sunset", &chain, &obj).unwrap_or_else(|e| die(e)))
+                })
+                .collect();
+            sigs.sort_by(|a, b| a.0.cmp(&b.0));
+            send(&c, &w, Kind::Sunset, vec![Value::s(su.id()), ledger::cert_sigs_value(&sigs)], wait);
+        }
+        Cmd::WaitAnchored { txid, timeout_s } => match c.wait_anchored(&txid, std::time::Duration::from_secs(timeout_s)) {
+            Some(j) => println!("{}", serde_json::json!({"txid": txid, "finality": "anchored", "height": j["height"]})),
+            None => die(format!("{txid} not anchored within {timeout_s} s")),
+        },
         Cmd::Job(j) => job(&c, &cli.wallet, j),
         Cmd::Channel(ch) => channel(&c, &cli.wallet, ch),
         Cmd::Tx(t) => txcmd(&c, &cli.wallet, t),
@@ -396,7 +619,7 @@ fn main() {
             for t in ["a".repeat(256), "nil".to_string()] {
                 let target = if t == "nil" { None } else { Some(t.as_str()) };
                 let obj = ledger::Vote::sign_obj(height, round, false, target, &w.id);
-                let wit = w.keys.sign("vote", &chain, &obj).unwrap_or_else(|e| die(e));
+                let wit = w.vote.as_ref().unwrap_or_else(|| die("not a validator wallet")).sign("vote", &chain, &obj).unwrap_or_else(|e| die(e));
                 let mut f = obj.as_list().unwrap().to_vec();
                 f.push(wit);
                 println!("{}", String::from_utf8(codec::encode(&Value::l(f))).unwrap());
@@ -447,7 +670,7 @@ fn rotate(c: &Client, dir: &Path, to: &str, wait: bool) {
         }
     }
     keys.sort_by_key(|k| k.suite);
-    let new = Identity { id: w.id.clone(), keys: tvk::crypto::KeySet(keys) };
+    let new = Identity { id: w.id.clone(), keys: tvk::crypto::KeySet(keys), vote: w.vote, anchor: w.anchor };
     // Save the pending new keys BEFORE submitting so they cannot be lost.
     let pend = dir.join("pending-rotation");
     new.save(&pend).unwrap_or_else(|e| die(e));
@@ -463,9 +686,75 @@ fn rotate(c: &Client, dir: &Path, to: &str, wait: bool) {
     println!("{}", serde_json::json!({"rotated": true, "policy_version": pv + 1, "suites": to, "old_key_archived": old}));
 }
 
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64
+}
+
+/// Recover: the offline recovery keys authorize new account keys.
+fn recover(c: &Client, dir: &Path, rdir: &Path, to: &str, wait: bool) {
+    let w = Identity::load(dir).ok();
+    let r = load_wallet(rdir);
+    let id = r.id.clone();
+    let newk = tvk::crypto::KeySet::generate(&parse_suites(to)).unwrap_or_else(|e| die(e));
+    let new = Identity { id: id.clone(), keys: newk, vote: w.as_ref().and_then(|x| x.vote.as_ref().map(clone_keys)), anchor: w.as_ref().and_then(|x| x.anchor.as_ref().map(clone_keys)) };
+    let pend = dir.join("pending-recovery");
+    new.save(&pend).unwrap_or_else(|e| die(e));
+    let (nonce, pv, h) = c.next_nonce(&id);
+    let t = ledger::sign_recover(&r.keys, &new.keys, &c.chain(), &id, nonce, h + 100, pv).unwrap_or_else(|e| die(e));
+    c.submit_and_report(&t, true);
+    let _ = wait;
+    if dir.join("secret.key").exists() {
+        std::fs::rename(dir.join("secret.key"), dir.join(format!("secret.key.v{pv}"))).ok();
+    }
+    new.save(dir).unwrap_or_else(|e| die(e));
+    std::fs::remove_dir_all(&pend).ok();
+    println!("{}", serde_json::json!({"recovered": true, "account": id, "policy_version": pv + 1, "suites": to}));
+}
+
+fn clone_keys(k: &tvk::crypto::KeySet) -> tvk::crypto::KeySet {
+    tvk::crypto::KeySet(k.0.iter().map(|x| tvk::crypto::SecretKey::from_raw(x.suite, x.raw()).unwrap()).collect())
+}
+
+/// Parse a DIMACS CNF file into (nvars, clauses).
+pub fn parse_dimacs(text: &str) -> (u64, Vec<Vec<i64>>) {
+    let mut n = 0u64;
+    let mut clauses = Vec::new();
+    let mut cur = Vec::new();
+    for line in text.lines() {
+        let l = line.trim();
+        if l.is_empty() || l.starts_with('c') || l.starts_with('%') {
+            continue;
+        }
+        if l.starts_with('p') {
+            n = l.split_whitespace().nth(2).and_then(|x| x.parse().ok()).unwrap_or_else(|| die("bad DIMACS header"));
+            continue;
+        }
+        for tok in l.split_whitespace() {
+            let x: i64 = tok.parse().unwrap_or_else(|_| die("bad DIMACS literal"));
+            if x == 0 {
+                if !cur.is_empty() {
+                    clauses.push(std::mem::take(&mut cur));
+                }
+            } else {
+                cur.push(x);
+            }
+        }
+    }
+    if !cur.is_empty() {
+        clauses.push(cur);
+    }
+    (n, clauses)
+}
+
+/// Deadline time for a job: chain time + seconds.
+fn deadline_from(c: &Client, secs: u64) -> u64 {
+    let t: u64 = c.status()["time"].as_str().and_then(|x| x.parse().ok()).unwrap_or_else(now_ms);
+    t.max(now_ms()) + secs * 1000
+}
+
 fn job(c: &Client, dir: &Path, j: JobCmd) {
     match j {
-        JobCmd::Open { worker, rows, reward, matching, deadline_blocks, wait } => {
+        JobCmd::Open { worker, rows, reward, matching, deadline_s, wait } => {
             let w = load_wallet(dir);
             let rv: J = serde_json::from_slice(&std::fs::read(&rows).unwrap_or_else(|e| die(e))).unwrap_or_else(|e| die(e));
             let rows_v = Value::l(
@@ -478,9 +767,49 @@ fn job(c: &Client, dir: &Path, j: JobCmd) {
             state::parse_rows(&rows_v).unwrap_or_else(|e| die(format!("rows: {e}")));
             let chain = c.chain();
             let worker = parse_recipient(&worker, &chain);
-            let h = c.status()["height"].as_u64().unwrap();
-            let args = vec![Value::s(&worker), Value::u(h + 1 + deadline_blocks), Value::u(parse_amount(&reward)), Value::u(parse_amount(&matching)), rows_v];
+            let task = Value::l(vec![Value::s("sum-v1"), rows_v]);
+            let args = vec![Value::s(&worker), Value::u(deadline_from(c, deadline_s)), Value::u(parse_amount(&reward)), Value::u(parse_amount(&matching)), task];
             send(c, &w, Kind::JobOpen, args, wait);
+        }
+        JobCmd::OpenSat { worker, cnf, reward, deadline_s, wait } => {
+            let w = load_wallet(dir);
+            let (n, clauses) = parse_dimacs(&std::fs::read_to_string(&cnf).unwrap_or_else(|e| die(e)));
+            let task = state::Task::Sat(n, clauses);
+            state::Task::parse(&task.to_value()).unwrap_or_else(|e| die(format!("cnf: {e}")));
+            let worker = parse_recipient(&worker, &c.chain());
+            let args = vec![Value::s(&worker), Value::u(deadline_from(c, deadline_s)), Value::u(parse_amount(&reward)), Value::u(0), task.to_value()];
+            send(c, &w, Kind::JobOpen, args, wait);
+        }
+        JobCmd::OpenInfer { worker, verifier, model, prompt, max_tokens, check_ppm, reward, collateral, verify_fee, deadline_s, wait } => {
+            let w = load_wallet(dir);
+            let chain = c.chain();
+            let toks: Vec<u32> = prompt.split(',').map(|x| x.trim().parse().unwrap_or_else(|_| die("prompt must be comma-separated token IDs"))).collect();
+            let task = state::Task::Infer(state::Infer {
+                model,
+                prompt: toks,
+                max_tokens,
+                verifier: parse_recipient(&verifier, &chain),
+                check_ppm,
+                collateral: parse_amount(&collateral),
+                verify_fee: parse_amount(&verify_fee),
+            });
+            state::Task::parse(&task.to_value()).unwrap_or_else(|e| die(format!("task: {e}")));
+            let worker = parse_recipient(&worker, &chain);
+            let args = vec![Value::s(&worker), Value::u(deadline_from(c, deadline_s)), Value::u(parse_amount(&reward)), Value::u(0), task.to_value()];
+            send(c, &w, Kind::JobOpen, args, wait);
+        }
+        JobCmd::Accept { job, wait } => {
+            let w = load_wallet(dir);
+            send(c, &w, Kind::JobAccept, vec![Value::s(&job)], wait);
+        }
+        JobCmd::Claim { job, tokens, wait } => {
+            let w = load_wallet(dir);
+            let toks = Value::l(tokens.split(',').map(|x| Value::s(x.trim())).collect());
+            send(c, &w, Kind::JobClaim, vec![Value::s(&job), toks], wait);
+        }
+        JobCmd::Verify { job, verdict, wait } => {
+            let w = load_wallet(dir);
+            send(c, &w, Kind::JobVerify, vec![Value::s(&job), Value::s(&verdict)], wait);
         }
         JobCmd::Work { job, force_result, wait } => {
             let w = load_wallet(dir);
@@ -498,13 +827,19 @@ fn job(c: &Client, dir: &Path, j: JobCmd) {
                 eprintln!("warning: this wallet is not the designated worker; the claim will be rejected");
             }
             let t0 = std::time::Instant::now();
-            let result = state::sum_v1(&rec.rows);
+            let result = match &rec.task {
+                state::Task::Sum(rows) => state::sum_v1(rows),
+                state::Task::Sat(n, cl) => Value::s(tvk::sat::solve(*n, cl, 0x5eed).unwrap_or_else(|| die("no satisfying assignment found within the search budget"))),
+                state::Task::Infer(_) => die("infer-v1 jobs are computed by pqn-worker (job accept/claim)"),
+            };
             let dt = t0.elapsed();
             let submitted = match force_result {
+                Some(r) if rec.task.name() == "sat-v1" => Value::s(r),
                 Some(r) => codec::strs(&r.split(',').collect::<Vec<_>>()),
                 None => result.clone(),
             };
-            eprintln!("sum-v1 over {} rows = {} ({:?})", rec.rows.len(), String::from_utf8(codec::encode(&result)).unwrap(), dt);
+            let shown = String::from_utf8(codec::encode(&result)).unwrap();
+            eprintln!("{} computed in {:?}: {}", rec.task.name(), dt, if shown.len() > 120 { format!("{}…", &shown[..120]) } else { shown });
             send(c, &w, Kind::JobClaim, vec![Value::s(&job), submitted], wait);
         }
         JobCmd::Refund { job, wait } => {
@@ -538,7 +873,7 @@ fn channel(c: &Client, dir: &Path, ch: ChanCmd) {
             if a.checked_add(b) != Some(r.deposit) || seq < 1 || seq <= r.seq {
                 die::<()>("refusing: balances must sum to deposit and seq must exceed the on-chain seq");
             }
-            let cv = ChanState::make(&channel, seq, a, b);
+            let cv = ChanState::make(&channel, seq, a, b, &[]);
             let wit = ledger::sign_channel(&w.keys, &c.chain(), &cv).unwrap_or_else(|e| die(e));
             let side = if w.id == r.a { "A" } else { "B" };
             tvk::keyfile::write_line(&out, &Value::l(vec![Value::s(side), cv, wit]), false).unwrap();
@@ -569,7 +904,7 @@ fn channel(c: &Client, dir: &Path, ch: ChanCmd) {
                 None => {
                     let rec = c.get(&format!("/v1/channels/{channel}")).unwrap_or_else(|| die("channel not open"));
                     let r = state::Channel::parse(&client::jv(&rec["channel"])).unwrap();
-                    (ChanState::make(&channel, 0, r.deposit, 0), Value::empty())
+                    (ChanState::make(&channel, 0, r.deposit, 0, &[]), Value::empty())
                 }
             };
             send(c, &w, Kind::ChannelClose, vec![Value::s(&channel), cv, wv], wait);
@@ -583,6 +918,10 @@ fn channel(c: &Client, dir: &Path, ch: ChanCmd) {
         ChanCmd::Settle { channel, wait } => {
             let w = load_wallet(dir);
             send(c, &w, Kind::ChannelSettle, vec![Value::s(&channel)], wait);
+        }
+        ChanCmd::Reveal { channel, preimage, wait } => {
+            let w = load_wallet(dir);
+            send(c, &w, Kind::ChannelReveal, vec![Value::s(&channel), Value::s(&preimage)], wait);
         }
         ChanCmd::Show { channel } => println!("{}", serde_json::to_string_pretty(&c.get(&format!("/v1/channels/{channel}")).unwrap_or(J::Null)).unwrap()),
     }

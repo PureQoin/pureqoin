@@ -1,5 +1,5 @@
 //! TCP transport (TVK/1 section 10): 4-byte big-endian length prefix, then
-//! E(["TVK1", chain, kind, payload]). Lengths are checked before allocation;
+//! E(["TVK2", chain, kind, payload]). Lengths are checked before allocation;
 //! frames are decoded strictly (non-canonical => disconnect). `hello` must be
 //! the first frame. Bounded queues everywhere; per-peer rate limiting of `tx`.
 
@@ -42,7 +42,7 @@ pub struct Net {
 }
 
 pub fn encode_frame(chain: &str, kind: &str, payload: Value) -> Arc<Vec<u8>> {
-    let f = Value::l(vec![Value::s("TVK1"), Value::s(chain), Value::s(kind), payload]);
+    let f = Value::l(vec![Value::s("TVK2"), Value::s(chain), Value::s(kind), payload]);
     let body = codec::encode(&f);
     let mut out = Vec::with_capacity(body.len() + 4);
     out.extend_from_slice(&(body.len() as u32).to_be_bytes());
@@ -158,7 +158,7 @@ impl Net {
             }
         });
         let mut got_hello = false;
-        let mut bucket = TokenBucket::new(400.0, 1000.0);
+        let mut bucket = TokenBucket::new(4000.0, 8000.0); // TVK/2 txs are ~3-5 KB; 1000 TPS needs headroom
         loop {
             let frame = match read_frame(&mut rd, &self.chain).await {
                 Ok(f) => f,
@@ -214,7 +214,7 @@ pub async fn read_frame<R: AsyncReadExt + Unpin>(rd: &mut R, chain: &str) -> Res
     tokio::time::timeout(Duration::from_secs(120), rd.read_exact(&mut buf)).await.map_err(|_| "read timeout".to_string())?.map_err(|e| e.to_string())?;
     let v = codec::decode_limited(&buf, MAX_FRAME).map_err(|e| e.to_string())?;
     let f = v.tuple(4).map_err(|e| e.to_string())?;
-    f[0].as_lit("TVK1").map_err(|e| e.to_string())?;
+    f[0].as_lit("TVK2").map_err(|e| e.to_string())?;
     if f[1].as_str().map_err(|e| e.to_string())? != chain {
         return Err("chain mismatch".into());
     }

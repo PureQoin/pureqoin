@@ -69,6 +69,47 @@ until enough new validators bond. Recommend a governance review.
   sends conflicting precommits to different peers can otherwise strand one honest
   node without a quorum view).
 
+## TVK/2 (2.0.0-rc1): design decisions and errata
+
+TVK/2 (`docs/PROTOCOL-TVK2.md`) was proposed on 2026-12-08 after measuring TVK/1
+(`docs/proposals/TVK2-DESIGN.md`) and approved by the project owner on condition that the
+three project goals are met while staying post-quantum and decentralizable. TVK/1 remains
+frozen (git tag `tvk1-final`). The rows below were found while implementing and while two
+independent teams (Python verifier, Go client) implemented the text without reading the Rust
+code; every client implements the same reading.
+
+| ID | Spec text | Question / problem found | Reading implemented |
+|---|---|---|---|
+| E-20 | T2 "two lattice suites" | Why forbid ML-DSA-44 AND ML-DSA-87? | Two lattice suites add size without diversity; hybrids must pair a hash suite with a lattice suite. |
+| E-21 | T4 `sunset` size | A certificate of dual SLH-DSA signatures (~160 KB hex per signer) does not fit the 524288-byte transaction limit (found in `make sunset`). | `sunset` transactions may be up to 8388608 bytes; all others keep 524288 (now normative in T4/T5). |
+| E-22 | T6 signing policy | Which sunset list selects a QC vote's signing policy? | The list of the **state before the block** (the set that votes). Confirmed by the sunset fixture. |
+| E-23 | T4 `rotate` | Do TVK/1's rotation restrictions (E-04 table, active/bonded bans) still apply? | No: TVK/2 `rotate` requires only a live new policy with consent and no open (including closing) channel. Validator keys are separate (`validator_keys`). |
+| E-24 | T4 `evidence` after a sunset | Votes signed by a since-sunset suite could be forged by whoever broke it. | Evidence is verified with the sunset list at evidence execution: votes whose signing suite is sunset are not evidence (a real pre-sunset offence becomes unpunishable; safety over punishment). |
+| E-25 | T4 `sunset` ordering | Does a sunset affect later transactions in the same block? | Yes (transactions execute in txid order on one state). |
+| E-26 | T3 recovery commitment | The hash-only rule cannot be checked when only H(rpolicy) is stored. | Checked when revealed (`recover`, `set_recovery`). |
+| E-27 | T8 sat-v1, check value | Bit order of assignments; base of the check value. | LSB-first within each byte; check value = first 16 hex chars as base-16 u64 mod 1000000. |
+| E-28 | T9 settle vs reveal | Settle right after the dispute deadline could pay an unrevealed lock back to its sender before the receiver's lock expiry (found by the Python verifier team). | **Fixed in T9:** settle also requires time > expiry of every unrevealed lock. |
+| E-29 | T8 verifier = sponsor | A sponsor that is its own verifier could fail honest work and keep the collateral. | **Fixed in T8:** the verifier must differ from worker and sponsor. Sybil collusion between sponsor and verifier remains possible and is a stated limitation. |
+| E-30 | T7 after a vote-suite sunset | No new validator could qualify once suite 5 is sunset (found by the Python verifier team). | **Fixed in T7:** eligibility requires a live account policy and a live anchor policy; validators with a sunset vote key sign with anchor keys (T6). |
+| E-33 | T4 `validator_keys` after a vote-suite sunset | The ML-DSA-87 vote consent can no longer verify, so nobody could declare validator keys (found by the Python verifier team). | **Fixed in T4:** the vote consent is checked only while the vote policy is live, and must then be `[]` (no malleable unchecked bytes, A-13); such validators sign with anchor keys. A successor vote suite needs a new protocol version. |
+| E-31 | T8 job escrow | Is `verify_fee` part of escrow from `job_open`? | Yes: debited from the sponsor at `job_open`; collateral joins escrow at `job_accept`. |
+| E-32 | T5 time voting rule | "Fresh proposal" for the 2000 ms future-time rule. | A proposal with `valid_round = none`; re-proposals of an earlier valid block keep their original time and are not subject to the rule. |
+
+### TVK/2 implementation decisions (non-consensus)
+
+* **Storage economy**: blocks and QCs are stored deflate-compressed; full states only as
+  periodic snapshots (every 64 heights, two retained) with replay on restart; a per-height
+  `meta` row (root, supply, time, anchored height); the signed-vote log keeps four heights.
+  Measured TVK/1 cost was ~0.87 MB per block per node (~23 GB/day idle).
+* **Pacing**: adaptive (INTEROP §2): ≥ 500 ms after commit when a transaction waits, join on
+  a peer's proposal/vote, heartbeat (default 30 s; devnet 5 s).
+* **Inference runtime** (`worker/src/infer.rs`): pure-Rust f32 Llama-architecture runtime with
+  fixed-order dot products, so honest outputs re-score with gap 0 on any IEEE-754 machine
+  running the same code. Model used in demos: SmolLM2-135M-Instruct (Apache-2.0), not
+  committed (downloaded to `../models/`, ~270 MB).
+* **Benchmarks**: every run starts from a copy of the funded setup chain and its data is
+  deleted afterwards; runs refuse to start below `MIN_FREE_GB` free disk.
+
 ## Repository / organization
 
 * Code: GitHub organization `pureqoin` — `pureqoin/pureqoin` (Rust node, wallet,

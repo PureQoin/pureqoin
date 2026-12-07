@@ -1,0 +1,26 @@
+{
+ "dual_root_check": "ok",
+ "offline_signed_payment": {
+  "block_id": "5692d0141e27bdd0a072ac9f9efd3d161ce8e53496cdc63a73c90a2d38e62a90aa5ac667ba755b0d932bfaa5b59ee960331957f168a198d0188cd68ec7b8800987eb5bd775f1015612dbb07458f45fa657703cfc836f018cd27c3bfc5c43c3f1cbafd17dcf6f9d77d1fcb62c566346318108d285ec1a8afc41432ac76c524d39",
+  "finality": "final",
+  "height": 42,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "9eff3ba96c8a61a37713fb1946b7514e4365d70253c049ccf9bd102a5a0f8da761e4b66ddd5151c4c5787a13fdf53b86b56f9290f2bb35c3b27a2de0b149c5feea692c6e6d5429fcd14b29730af5d533c036fbc8dfe37a9e7d4feeee0df04955451aad74e5e7c6a1303e5f77c417a02b4bee730faa9022ba8e878bae3c26c7a4"
+ },
+ "recover": {
+  "account": "7eadb2805c8519ea4b5773daa55e9aeab0429066fab8e1436359008df663ca6a",
+  "policy_version": 2,
+  "recovered": true,
+  "suites": "3"
+ },
+ "rotate": "{\"block_id\":\"13045e12dede75c3a1470c9d196e89fa96fb611ffbdf2dc1d9b7b5d7695247fc68f5228b5e4b690589162fccf339ec040a3473ce652ba267d0c1fc5d32e3380fb0b822b637af06280abc700090ecccd2eb79c335b366cf49448898db0a2470861614a3e50a157d406994ddaf2dd2acb0ff82726b4b392b27d5c5349200a92a5f\",\"finality\":\"final\",\"height\":37,\"qc_signatures\":3,\"status\":\"FINALIZED\",\"txid\":\"415e25ef647e34c31ff28017ea70c5912343b0a61dc6ebb072268000e4dd188d1e0c2e435f2625fb20cad78111821c9cb74c79253e6ea8265ce40a8078026d1d7f2ecd96af43980385eff3b5fbf56f38d1ec3331fa0b5e8d0fa82f11160647f522a077e14d4e2773408b1e0265a58c521a9e8cebf9524b7c955baaa33cd90e38\"}\n{\"old_key_archived\":\"~/.pureqoin-data/devnet/wallets/carol/secret.key.v0\",\"policy_version\":1,\"rotated\":true,\"suites\":\"2,4\"}",
+ "set_recovery": {
+  "block_id": "9e335c7085f3bbb928c680a8c5ad24b1c0a58955c2a442b69d6a70015dca7e4626369af50cb335cc146af80df2662c7a86bbf7f5bb531b66c7a563b36e0c84851818fc3c65d7e078234146dfeee204179fec906cba25dc1793e7971868ab756c94a11be35ea5058576ca6e99263f5de4aebc7bac739d442040a9e140bb07b074",
+  "finality": "final",
+  "height": 41,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "db83c46977a5f4de696341f292e6d72e70dc00dcc68a36ab2b10f00212355a79b0df215210301b88707fb671005765c7420c35616eb0f833621680ed4dc417de64203bcffbefdb8d5ffc03917be53fee4092ae742d55abe0c07e89b5ffa56436a3cd950519a4c77a1bc8062e73f708146eab2afd73254fd995058316d9e13b1c"
+ }
+}

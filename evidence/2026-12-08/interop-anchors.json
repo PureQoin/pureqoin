@@ -1,0 +1,9 @@
+[
+ {
+  "block": 3,
+  "target": 1,
+  "signers": 4,
+  "rust": true,
+  "go": true
+ }
+]

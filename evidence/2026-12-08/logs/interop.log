@@ -1,0 +1,52 @@
+
+[1;36m== fresh mixed genesis: v0,v1 keys from Rust pqn; v2,v3 keys from Go pqn-go (separate processes, separate keys)[0m
+  -> genesis_bytes_identical_rust_vs_go: true
+  -> genesis_sha256: "a6eb277a9ec98757afdb03e4afd54e58be00cd14d494f1e17d5890737aa7baf2"
+
+[1;36m== waiting for height 8 on all four nodes (both clients)[0m
+  -> supply_at_1_rust_api: "322300000"
+  -> supply_at_4_rust_api: "1274900000"
+
+[1;36m== same finalized block id at every height 1..8 on Rust AND Go nodes[0m
+{'height': 1, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'rust'}
+{'height': 2, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'go'}
+{'height': 3, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'go'}
+{'height': 4, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'rust'}
+{'height': 5, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'rust'}
+{'height': 6, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'go'}
+{'height': 7, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'go'}
+{'height': 8, 'same_id_all_4': True, 'qc_round': '0', 'qc_signers': 3, 'qc_has_rust': True, 'qc_has_go': True, 'round_leader_client': 'rust'}
+go-led blocks finalized: 4 rust-led: 4
+  -> blocks_1_8_agree_and_cross_signed: true
+  -> go_status_root_matches_rust: true
+
+[1;36m== cross-client transactions: Rust wallet -> Go node API; Go CLI -> Rust node API[0m
+PENDING  978662f7223d5482a77a2b857d589ee07b6a2e4b105279f50db1e86fdf1cbee31d5b8fd720dfce96bc439af4ff0d4bdf1e9f30789a16fdbc27f982b6f2d5049f3e44fb7d0fdbeba00dee071ba8c440840d0e5246622cb7f6057bf8b863788528c80aa5336f648409a1844184f1a56f99bfd8b464f9e6f80fe768922fbb3ab70f (admitted to mempool — not final)
+{"block_id":"2bf35eae077d441212bee4994c9942739a58b95c1b597a80b71dfc9ba7ce5d812f2ac986a341acd5e5da9ac48f7ebd0317d8cdee8a5a6dc55a1da98b5abd1019dfeae19c58e94e33f45ee206ac3e5843f6e006fde485dbe932d23699830dfa41d244a74977332519a01948bbe79ee7398ca211783d45ca06a87d096c8334fcd4","finality":"final","height":9,"qc_signatures":3,"status":"FINALIZED","txid":"978662f7223d5482a77a2b857d589ee07b6a2e4b105279f50db1e86fdf1cbee31d5b8fd720dfce96bc439af4ff0d4bdf1e9f30789a16fdbc27f982b6f2d5049f3e44fb7d0fdbeba00dee071ba8c440840d0e5246622cb7f6057bf8b863788528c80aa5336f648409a1844184f1a56f99bfd8b464f9e6f80fe768922fbb3ab70f"}
+  -> rust_signed_register_via_go_node: {"block_id":"2bf35eae077d441212bee4994c9942739a58b95c1b597a80b71dfc9ba7ce5d812f2ac986a341acd5e5da9ac48f7ebd0317d8cdee8a5a6dc55a1da98b5abd1019dfeae19c58e94e33f45ee206ac3e5843f6e006fde485dbe932d23699830dfa41d244a74977332519a01948bbe79ee7398ca211783d45ca06a87d096c8334fcd4","finality":"final","height":9,"qc_signatures":3,"status":"FINALIZED","txid":"978662f7223d5482a77a2b857d589ee07b6a2e4b105279f50db1e86fdf1cbee31d5b8fd720dfce96bc439af4ff0d4bdf1e9f30789a16fdbc27f982b6f2d5049f3e44fb7d0fdbeba00dee071ba8c440840d0e5246622cb7f6057bf8b863788528c80aa5336f648409a1844184f1a56f99bfd8b464f9e6f80fe768922fbb3ab70f"}
+txid fffb9f887adb4b29d9f3bd4d8b760a2dad56210dbdd9b4160b15bd3e886bb6a738b86efe6d5612250dfb13d0665860229420888452642f386c20385e2a2c8740b65292fe82861efcfa1489ef08a3ac217e260cb2f8d983fb7fded64b7c422e59618c4f46675d5ee33011150fd9b3bb9041c9c8f1838726d344bd96d9041b92f5
+HTTP 202 {"note":"admitted, not finalized","status":"pending","txid":"fffb9f887adb4b29d9f3bd4d8b760a2dad56210dbdd9b4160b15bd3e886bb6a738b86efe6d5612250dfb13d0665860229420888452642f386c20385e2a2c8740b65292fe82861efcfa1489ef08a3ac217e260cb2f8d983fb7fded64b7c422e59618c4f46675d5ee33011150fd9b3bb9041c9c8f1838726d344bd96d9041b92f5"}  -> go_signed_payment_via_rust_node_finalized: "dave liquid 7000000 on rust v1"
+PENDING  5514c570a8bc1f1d5e11813342b5f491dc6307e760f027c288a3aa0f255be46308b0114d53259ebe7a458b63b52120429ea9c3a3a8571b6e356b5c5db5928e29910391464b230028c29f2c14cab8659c54b1827bbf262f3dbb8a47c10f56cc511609526c28b92bc306dc59af15b5b459846c00ed39f05c2662ae99b33c188f2d (admitted to mempool — not final)
+{"block_id":"d72b89ff52916323f15f863894a8c487ea339813bd948d04e953ea50391cbb01d69ef70431469698b5001d0b8c8c84372ae63f78b88c24764bd0756f318a900125aa4ddc4dfb1d69176a756cbc118c0efcc3767494122e93f30e520d2f5210cbcbc8d4ee8521db0c13f904b30c3ab9b42ce241ab62e3c36e7e99c6390e5b13b5","finality":"final","height":11,"qc_signatures":3,"status":"FINALIZED","txid":"5514c570a8bc1f1d5e11813342b5f491dc6307e760f027c288a3aa0f255be46308b0114d53259ebe7a458b63b52120429ea9c3a3a8571b6e356b5c5db5928e29910391464b230028c29f2c14cab8659c54b1827bbf262f3dbb8a47c10f56cc511609526c28b92bc306dc59af15b5b459846c00ed39f05c2662ae99b33c188f2d"}
+  -> rust_validator_payment_via_go_node: {"block_id":"d72b89ff52916323f15f863894a8c487ea339813bd948d04e953ea50391cbb01d69ef70431469698b5001d0b8c8c84372ae63f78b88c24764bd0756f318a900125aa4ddc4dfb1d69176a756cbc118c0efcc3767494122e93f30e520d2f5210cbcbc8d4ee8521db0c13f904b30c3ab9b42ce241ab62e3c36e7e99c6390e5b13b5","finality":"final","height":11,"qc_signatures":3,"status":"FINALIZED","txid":"5514c570a8bc1f1d5e11813342b5f491dc6307e760f027c288a3aa0f255be46308b0114d53259ebe7a458b63b52120429ea9c3a3a8571b6e356b5c5db5928e29910391464b230028c29f2c14cab8659c54b1827bbf262f3dbb8a47c10f56cc511609526c28b92bc306dc59af15b5b459846c00ed39f05c2662ae99b33c188f2d"}
+
+[1;36m== anchors: SLH-DSA anchor certificates signed by validators of BOTH clients[0m
+[{'block': 3, 'target': 1, 'signers': 4, 'rust': True, 'go': True}]
+  -> anchor_cert_cross_signed: true
+  -> anchored_height_go_node: 1
+
+[1;36m== kill Go validator v3: 2 Rust + 1 Go must keep finalizing; restart: v3 resyncs[0m
+  -> three_of_four_mixed_new_blocks_15s: 5
+  -> go_v3_resynced_to: 16
+
+[1;36m== kill Rust validator v0: 1 Rust + 2 Go must keep finalizing[0m
+  -> three_of_four_go_majority_new_blocks_15s: 5
+
+[1;36m== exports from each client verified by Rust, Go and Python verifiers[0m
+exp-rust: rust-verify 0d33277a0eb255487aee60cf | python 0d33277a0eb255487aee60cf | go-verify 0d33277a0eb25548
+  -> verify_exp-rust: "rust=0d33277a0eb255487aee60cf python=0d33277a0eb255487aee60cf go=0d33277a0eb25548"
+exp-go: rust-verify 0d33277a0eb255487aee60cf | python 0d33277a0eb255487aee60cf | go-verify 0d33277a0eb25548
+  -> verify_exp-go: "rust=0d33277a0eb255487aee60cf python=0d33277a0eb255487aee60cf go=0d33277a0eb25548"
+  -> final_heights: "21 21 21 21 "
+
+[1;36m== interop (gold gate) OK[0m

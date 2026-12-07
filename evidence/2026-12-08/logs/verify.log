@@ -1,0 +1,22 @@
+{"dir":"~/.pureqoin-data/devnet/export","exported_blocks":80}
+rust:   {"anchor_certificates":4,"anchored_height":72,"chain":"1ac977df654fcbf38e51fb3cf97e5d1de3505e36e19efdf6b01ad57d924e599ef62d97115ae05124d7bfc71095ea0347633bb3a9a6496b449445e7107f35f015a9bb034d1b50c3bb81744828a0ca6f4b17f15c8b22743b9b99bb6cc2629bd1688fa24b0e06e4711171d042f064cdcd5756314ce520ed7
+{
+ "rust": {
+  "ok": true,
+  "tip": 80,
+  "root": "9b9a7457c4b674bb19f844b7d3eef3e68f919cd0fd8da1b0e6a65804e2b86de04434c09205f42c1ea4447d5be187e56d76c3d14a08d9f23779cd993e3245ca4fec8a1fbec2429437cda8eb7ce9e7bd8e2a9b7ae016c598b9e3c98db7befd784509da242c0e02fbab36b71367c5e033f24cd45822eab0fc258d003296ff4678d1",
+  "supply": "13650300000",
+  "anchored_height": 72,
+  "sunset": [],
+  "signatures": 272
+ },
+ "python_independent": {
+  "ok": true,
+  "tip": 80,
+  "root": "9b9a7457c4b674bb19f844b7d3eef3e68f919cd0fd8da1b0e6a65804e2b86de04434c09205f42c1ea4447d5be187e56d76c3d14a08d9f23779cd993e3245ca4fec8a1fbec2429437cda8eb7ce9e7bd8e2a9b7ae016c598b9e3c98db7befd784509da242c0e02fbab36b71367c5e033f24cd45822eab0fc258d003296ff4678d1",
+  "supply": "13650300000",
+  "anchored_height": 72,
+  "signatures": 429
+ },
+ "agree": true
+}

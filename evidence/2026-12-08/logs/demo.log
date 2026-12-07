@@ -1,0 +1,21 @@
+
+[1;36m== waiting for finalized height 3[0m
+height 1: +5547 ms of consensus time -> supply 5.54700000 PQN (two nodes agree)
+height 2: +5033 ms of consensus time -> supply 10.58000000 PQN (two nodes agree)
+height 3: +5021 ms of consensus time -> supply 15.60100000 PQN (two nodes agree)
+block 1 QC: 3 ML-DSA-87 precommits, round 0
+
+[1;36m== register alice: everyday ML-DSA-44 key + offline SLH-DSA recovery key (commitment only)[0m
+PENDING  0834c01f27d48b5912d5f11cc63f71277077a34ae40dc550e41c31f56513b4932736edac6480c8a7594a41f6836d10957028e8a34c72eaaa5787cdac2afd529db673235b7bd5246e07fb204a8ced3e2397e4f9a9f95f547829f8974e017d85d5b419312ff97bd825ea7c4faccdc60bfca18d7c3a49844e9ca24d1bc48ca7815d (admitted to mempool — not final)
+{"block_id":"dd30bb0c0de9f0706dd260b321dd39ce9c982ad6886407f50ff54bb0c1babc0a18e4bc0744db66ad7d96520bed978f61c5b93eb3672811bd90ab12da8fe61da45a86f9d78194298b844cf407eabc77bdeb8c0ae40a1a766dedd1c94bbb5e424c7de85c0c84f4be46cac643342ef4de37196db6908d34c2c62c7c9fe3cafdb06b","finality":"final","height":4,"qc_signatures":3,"status":"FINALIZED","txid":"0834c01f27d48b5912d5f11cc63f71277077a34ae40dc550e41c31f56513b4932736edac6480c8a7594a41f6836d10957028e8a34c72eaaa5787cdac2afd529db673235b7bd5246e07fb204a8ced3e2397e4f9a9f95f547829f8974e017d85d5b419312ff97bd825ea7c4faccdc60bfca18d7c3a49844e9ca24d1bc48ca7815d"}
+
+[1;36m== validator v0 pays alice 1.5 PQN[0m
+PENDING  51fbda3144adcd85bd31a3683920d701b58721cd2a16a248b14b56f1a51797cf5722e1c0caa858eb5e0b8c231de94668617bb6afa41f222c49a47756320ab08f36c2ad927785642726fdee52245f579f01d4f14251be128b6a972db316cf21b332fc8c971234808b259a5a91700515dac3e453c7b24b06afab9b442dd49efda4 (admitted to mempool — not final)
+{"block_id":"f4e0fad7f8a013ff0e549d4c6228a724182dc0fcfe9d78d55ab99bb8a0b93984d04ffafa92f21a061d76481d1f0a0b1e20055b9dfbdd0a84d00a740a7d7458f21722f526ec350c4f72e77b74c5b57364fb37ee030005a1f18dec353ccb48485e9bdd7837e28022e17abb01d876a341a3834e76364cbaa9ad2420d8fc1b1aa718","finality":"final","height":5,"qc_signatures":3,"status":"FINALIZED","txid":"51fbda3144adcd85bd31a3683920d701b58721cd2a16a248b14b56f1a51797cf5722e1c0caa858eb5e0b8c231de94668617bb6afa41f222c49a47756320ab08f36c2ad927785642726fdee52245f579f01d4f14251be128b6a972db316cf21b332fc8c971234808b259a5a91700515dac3e453c7b24b06afab9b442dd49efda4"}
+alice finalized balance (queried from node v2): 150000000 atoms
+
+[1;36m== waiting until the payment is ANCHORED (SLH-DSA certificate from >2/3 of validators)[0m
+{"finality":"anchored","height":5,"txid":"51fbda3144adcd85bd31a3683920d701b58721cd2a16a248b14b56f1a51797cf5722e1c0caa858eb5e0b8c231de94668617bb6afa41f222c49a47756320ab08f36c2ad927785642726fdee52245f579f01d4f14251be128b6a972db316cf21b332fc8c971234808b259a5a91700515dac3e453c7b24b06afab9b442dd49efda4"}
+node v3: height 8 anchored_height 6 | final = ML-DSA quorum certificate; anchored = SLH-DSA anchor certificate (hash-based)
+
+[1;36m== demo OK[0m

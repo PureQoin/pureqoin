@@ -275,10 +275,10 @@ pub fn check_h(s: &str) -> Result<()> {
     check_hex(s, Some(128))
 }
 
-/// D(tag, chain, obj) = E(["TVK1", tag, chain, obj]).
+/// D(tag, chain, obj) = E(["TVK2", tag, chain, obj]).
 pub fn d(tag: &str, chain: &str, obj: &Value) -> Vec<u8> {
     encode(&Value::l(vec![
-        Value::s("TVK1"),
+        Value::s("TVK2"),
         Value::s(tag),
         Value::s(chain),
         obj.clone(),
@@ -297,13 +297,13 @@ mod tests {
     #[test]
     fn spec_vector_canonical_bytes() {
         let v = Value::l(vec![
-            Value::s("TVK1"),
+            Value::s("TVK2"),
             Value::s("test"),
             Value::s("test-chain"),
             strs(&["0", "abc"]),
         ]);
-        assert_eq!(encode(&v), br#"["TVK1","test","test-chain",["0","abc"]]"#);
-        assert_eq!(decode(br#"["TVK1","test","test-chain",["0","abc"]]"#).unwrap(), v);
+        assert_eq!(encode(&v), br#"["TVK2","test","test-chain",["0","abc"]]"#);
+        assert_eq!(decode(br#"["TVK2","test","test-chain",["0","abc"]]"#).unwrap(), v);
     }
 
     #[test]
@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn encoded_len_matches() {
-        let v = decode(br#"["TVK1",["a","bc",[]],"",[[],["x"]]]"#).unwrap();
+        let v = decode(br#"["TVK2",["a","bc",[]],"",[[],["x"]]]"#).unwrap();
         assert_eq!(encoded_len(&v), encode(&v).len());
     }
 }

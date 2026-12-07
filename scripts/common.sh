@@ -2,7 +2,11 @@
 # Shared helpers. All generated data lives under $DEVNET (default ./devnet).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEVNET="${DEVNET:-$ROOT/devnet}"
+# Generated chain data lives OUTSIDE the repository by default: on this machine
+# ~/Documents is synced by iCloud Drive, which duplicated folders ("v0 2") and
+# would upload test keys and gigabytes of benchmark data.
+PQN_DATA="${PQN_DATA:-$HOME/.pureqoin-data}"
+DEVNET="${DEVNET:-$PQN_DATA/devnet}"
 BIN="$ROOT/target/release"
 PQN="$BIN/pqn"
 NODE="$BIN/pqn-node"
@@ -15,7 +19,7 @@ api() { echo "http://127.0.0.1:$((HTTP_BASE + $1))"; }
 # Delete only our generated directory, never anything outside it.
 safe_rm_devnet() {
   case "$DEVNET" in
-    "$ROOT"/devnet*|/tmp/*|/private/tmp/*) ;;
+    "$ROOT"/devnet*|"$PQN_DATA"/devnet*|/tmp/*|/private/tmp/*) ;;
     *) echo "refusing to delete $DEVNET (outside generated area)"; exit 1;;
   esac
   [ -d "$DEVNET" ] && rm -rf -- "$DEVNET"

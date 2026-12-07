@@ -1,4 +1,4 @@
-//! Advisory mempool (TVK/1 §4: "mempool admission is advisory"). Bounded;
+//! Advisory mempool (TVK/2 §4: "mempool admission is advisory"). Bounded;
 //! per-sender nonce queues so one sender can have several pending txs that
 //! land in successive blocks (one tx per sender per block).
 
@@ -31,12 +31,9 @@ impl Mempool {
         self.txs.len()
     }
 
-    pub fn contains(&self, txid: &str) -> bool {
-        self.txs.contains_key(txid)
-    }
-
     /// Admission against the latest finalized state (next height `h`).
-    pub fn admit(&mut self, tx: Tx, st: &State, h: u64, chain: &str, hist: &dyn tvk::ledger::History) -> Result<(), Reject> {
+    pub fn admit(&mut self, tx: Tx, st: &State, h: u64, params: &tvk::state::ChainParams, hist: &dyn tvk::ledger::History) -> Result<(), Reject> {
+        let chain = params.chain.as_str();
         if self.txs.contains_key(&tx.txid) {
             return Err(Reject::Duplicate("already pending".into()));
         }
@@ -44,14 +41,14 @@ impl Mempool {
             return Err(Reject::Invalid("expiry outside [h, h+1000]".into()));
         }
         match &tx.args {
-            Args::Register(pol) => {
+            Args::Register(pol, _) => {
                 if st.accounts.contains_key(&tx.sender) {
                     return Err(Reject::Duplicate("account exists".into()));
                 }
                 if tx.nonce != 0 || tx.fee != 0 || tx.policy_version != 0 {
                     return Err(Reject::Invalid("register requires nonce=0 fee=0 policy_version=0".into()));
                 }
-                if !pol.verify("tx", chain, &tx.u, &tx.witness) {
+                if !pol.verify_live(&st.sunset, "tx", chain, &tx.u, &tx.witness) {
                     return Err(Reject::Invalid("bad witness".into()));
                 }
             }
@@ -72,14 +69,15 @@ impl Mempool {
                 if a.liquid < FEE {
                     return Err(Reject::Invalid("cannot pay fee".into()));
                 }
-                if !a.policy.verify("tx", chain, &tx.u, &tx.witness) {
-                    return Err(Reject::Invalid("bad witness".into()));
+                let auth = tx.authorizing_policy(st).ok_or_else(|| Reject::Invalid("unknown sender".into()))?;
+                if !auth.verify_live(&st.sunset, "tx", chain, &tx.u, &tx.witness) {
+                    return Err(Reject::Invalid("bad witness (policy sunset? use recover)".into()));
                 }
                 // Dry-run the less common kinds against the finalized state when
                 // the tx is next in line, so users get an explicit rejection.
                 if !matches!(tx.kind, Kind::Pay) && tx.nonce == a.nonce + 1 {
                     let mut scratch = st.clone();
-                    let cx = tvk::ledger::Ctx { chain, height: h, hist };
+                    let cx = tvk::ledger::Ctx { p: params, height: h, time: crate::node::now_ms().max(st.time + 1), hist };
                     if let Err(e) = tvk::ledger::apply_tx(&mut scratch, &tx, &cx) {
                         return Err(Reject::Invalid(e.to_string()));
                     }

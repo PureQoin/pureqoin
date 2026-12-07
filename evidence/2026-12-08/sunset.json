@@ -1,0 +1,50 @@
+{
+ "consensus_after_vote_sunset": "block 19 QC signed with SLH-DSA suites 1,2",
+ "erin_recovered": {
+  "account": "aa600308cf3b67fbd6899c0a5f05ceaab2d539d03c0b3d4a3378a7a72070e511",
+  "policy_version": 1,
+  "recovered": true,
+  "suites": "2,4"
+ },
+ "fixture_verify": {
+  "anchor_certificates": 2,
+  "anchored_height": 17,
+  "chain": "7855d48235d739ffa50124e478cfb7afe5d250e64401238b588f8be7037e057c9bee09d98f3adae7d9c04f6a963c2700588c9418778fcf331b86d0cce4039668155a0bbd6fd0a4582a42d495f490a951ce920c4ae814eac4b797c6caf51d11c56c1fe27ed1b0b11980578c29b5fc066f18306cfa2db71903cb93d12eae3eba07",
+  "mode": "bootstrap",
+  "ok": true,
+  "pool": "879020000",
+  "signatures_verified": 94,
+  "state_root": "fb480787710418e00acf5ceea41bd5f6e5a7fe90221a1e1e66f3a34e4c66be949ebfc1cffdda7b4c0f8fa976249354fa293ba5f40a5930619e90027c63e815c4fe17472aedd8c5286234ab0949be40c112f8c523e35e33a58ca3b2e467888214d32383c23f0f641208016c0a6c0cb2db388a814bbbd7eb3d8828f497771d70e3",
+  "sunset": [
+   "2",
+   "3",
+   "5"
+  ],
+  "supply": "4395100000",
+  "supply_at": {
+   "1": "310500000",
+   "2": "617800000",
+   "3": "670700000",
+   "4": "732000000"
+  },
+  "time": "1796679368376",
+  "tip": 20,
+  "tip_block_id": "740894e246dd0e2d8f81176d8edd4e0e1a98e33efbe39388d22297d0403c1480848b5cddd74af7eeb6f1b06a5de558749f0720eef908e6fa13867643e03b577a45671501c7c3824b495e3b0c2ab89e4d1d369bf862e16a1bfbc98f5c5dcdf9ab3d9841e8addf8bc209dac2ed8a156bb510d051dcfc504a64268cddd7ebb73bdc"
+ },
+ "sunset_suite3": {
+  "block_id": "cbbf976d1d853ea028b5433fd8684d4738caf0f6bf54148dac4b4b4ab3c46f50ab1341a7ce353ef958afe58374310c7f1e644ee56499577cd89e6ce7738ab234138580bc65a8c373f7157b762ae1efed7b861cd902a4d501b78d6e0be5afec1e518135ad0d7fb69bdd46fdb24928ee8e83497ff7e30f3dc4c269c5336b451854",
+  "finality": "final",
+  "height": 10,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "260323af3f66d73775b5f63dd57a02583232fd7300561c70c4d0a775e36029138d9b3ca55e36736fbdcb8bf29d071f27a5eea9687eec906fb9b786af1f6822e28b74d8f50812b491a4a581c7b5111c5e853ea78d07527cbc194d80e514afd8ab7f1587659459d876510f0248bc8ce2c19b29b00f908631c192589c22dd5b6be3"
+ },
+ "sunset_suite5": {
+  "block_id": "782303f3d101fe02dbe0972d78fa58e260a0c82d92af5095141b9e89d144e0035913bf168f0c15a4e27c827cebd95c36d1a600e7d493e1d5cd8450aabb57025abb263ffd0fa67721515d48747c81647c6bf23662d442c5c4176148ccbba4fad871db4c229eb81b74a21f9ffb16a8e7ba06efdab09610fef8a2c18345bf373871",
+  "finality": "final",
+  "height": 14,
+  "qc_signatures": 3,
+  "status": "FINALIZED",
+  "txid": "c2464f71f9333f79716e7332e7bf2ace0b6b09aa89588c9cdbd9293deef802aa4a37e379dca3b4cb4efbd7c41291c19128656d9a82fdd7e3d872bc5cab7312f386f1dc8f97d949e87c19a39b430178e211d7b1de33cb2ef76b455b6a34eb8305b9dd87390ce2cab9aaafb9cfc8aaaead71adeb5482ca3f6829b4b4e07dacf950"
+ }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# make verify: export genesis + all finalized blocks/QCs from a running node and
+# make verify (TVK/2): export genesis + all finalized blocks/QCs/anchor certificates from a running node and
 # replay them with (a) the Rust `pqn verify` and (b) the independent Python verifier.
 source "$(dirname "$0")/common.sh"
 ensure_built
@@ -13,9 +13,9 @@ r=json.loads(sys.argv[1]); p=json.loads(sys.argv[2])
 s=p.get('summary',p)
 pr=s.get('final_root')
 ps=str(s.get('final_supply') or s.get('supply'))
-out={"rust":{"ok":r["ok"],"tip":r["tip"],"root":r["state_root"],"supply":r["supply"],"supply_at":r["supply_at"],"qc_signatures":r["qc_signatures_verified"]},
-     "python_independent":{"ok":s.get('ok',p.get('ok')),"tip":s.get('tip'),"root":pr,"supply":ps,"signatures":s.get('signatures',{}).get('verified')}}
-out["agree"]= out["rust"]["root"]==pr and out["rust"]["supply"]==ps and out["rust"]["tip"]==s.get('tip')
+out={"rust":{"ok":r["ok"],"tip":r["tip"],"root":r["state_root"],"supply":r["supply"],"anchored_height":r["anchored_height"],"sunset":r["sunset"],"signatures":r["signatures_verified"]},
+     "python_independent":{"ok":s.get('ok',p.get('ok')),"tip":s.get('tip'),"root":pr,"supply":ps,"anchored_height":s.get('anchored_height'),"signatures":s.get('signatures',{}).get('verified')}}
+out["agree"]= out["rust"]["root"]==pr and out["rust"]["supply"]==ps and out["rust"]["tip"]==s.get('tip') and out["rust"]["anchored_height"]==s.get('anchored_height')
 json.dump(out,open(sys.argv[3],'w'),indent=1)
 print(json.dumps(out,indent=1))
 sys.exit(0 if out["agree"] and r["ok"] else 1)

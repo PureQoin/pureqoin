@@ -1,0 +1,41 @@
+{
+  "amount": 1000,
+  "dispute": true,
+  "expected": [
+    9519000,
+    10016000,
+    10517000
+  ],
+  "final_liquid": [
+    9519000,
+    10016000,
+    10517000
+  ],
+  "hardware": {
+    "cpu": "Apple M4 Max",
+    "energy": "UNMEASURED: no wall meter; see benchmarks/ENERGY.md model",
+    "mem_bytes": "38654705664",
+    "ncpu": "14",
+    "node_count_physical": 1,
+    "note": "all validator processes on ONE physical machine (virtual nodes, not independent operators)",
+    "openssl": "OpenSSL 3.6.4 25 Aug 2026",
+    "os": "Darwin 25.5.0 arm64",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "kind": "L2 multi-hop hash-locked payments A->hub->B (CONDITIONAL until settled)",
+  "label": "make-scale-hops",
+  "latency_ms": {
+    "p50": 2.6025,
+    "p95": 3.618667
+  },
+  "payments": 500,
+  "payments_per_s": 372.59686910420055,
+  "per_payment": "4 joint channel states = 8 ML-DSA-44 signatures + 8 verifications (in-process parties, no network)",
+  "reveal": {
+    "hub_claimed_upstream": true,
+    "preimage_revealed_on_chain": true
+  },
+  "routed_off_chain": 499,
+  "totals_ok": true,
+  "wall_s": 1.339249042
+}

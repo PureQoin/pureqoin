@@ -15,7 +15,7 @@ use tvk::codec::{self, Value};
 use tvk::consensus::*;
 use tvk::keyfile::Identity;
 use tvk::ledger::{self, apply_block, build_block, Block, History, Tx, Vote};
-use tvk::state::{Genesis, State, Validator};
+use tvk::state::{ChainParams, Genesis, State, Validator};
 
 pub enum Ev {
     Net(NetEvent),
@@ -24,6 +24,8 @@ pub enum Ev {
     SignedVote { h: u64, r: u64, precommit: bool, wire: Value },
     SignedProposal { h: u64, r: u64, wire: Value, prop: EProposal },
     SignedTx(Value),
+    SignedAnchor { height: u64, id: String, wire: Value },
+    PaceCheck(u64),
     Api(ApiReq),
     Tick,
 }
@@ -52,7 +54,10 @@ pub struct Shared {
 
 pub struct Config {
     pub data: PathBuf,
-    pub pacing_ms: u64,
+    /// Minimum gap between a local commit and the next round 0 (ms).
+    pub min_block_ms: u64,
+    /// Heartbeat: start the next height after this long even with no transactions (ms).
+    pub heartbeat_ms: u64,
     pub relay: bool,
 }
 
@@ -83,7 +88,7 @@ struct Entry {
 struct Oracle<'a> {
     prior: &'a State,
     parent: &'a str,
-    chain: &'a str,
+    params: &'a ChainParams,
     hist: &'a HistCache,
     blocks: &'a mut HashMap<String, Entry>,
 }
@@ -92,8 +97,8 @@ impl tvk::consensus::Oracle for Oracle<'_> {
     fn validity(&mut self, id: &BlockId) -> Option<bool> {
         let e = self.blocks.get_mut(id)?;
         if e.result.is_none() {
-            ledger::prewarm(self.prior, &e.block.txs, self.chain, 8);
-            e.result = Some(apply_block(self.prior, self.parent, &e.block, self.chain, self.hist).map_err(|x| x.to_string()));
+            ledger::prewarm(self.prior, &e.block.txs, &self.params.chain, 8);
+            e.result = Some(apply_block(self.prior, self.parent, &e.block, self.params, self.hist).map_err(|x| x.to_string()));
             if let Some(Err(m)) = &e.result {
                 log(&format!("invalid block {} at h={}: {m}", &id[..12], e.block.header.height));
             }
@@ -102,8 +107,12 @@ impl tvk::consensus::Oracle for Oracle<'_> {
     }
 }
 
-/// How early the round-0 leader starts building/signing before the pacing mark.
-const PROPOSER_LEAD_MS: u64 = 600;
+/// Honest-clock voting rule (T5): reject fresh proposals this far in the future.
+const MAX_FUTURE_MS: u64 = 2000;
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64
+}
 
 pub fn log(m: &str) {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
@@ -112,6 +121,15 @@ pub fn log(m: &str) {
 
 pub struct Node {
     pub chain: String,
+    /// Cached published view of the finalized state (rebuilt only on commit:
+    /// hashing/cloning a large state on every event throttled admission).
+    st_arc: Arc<State>,
+    root: String,
+    pending_len: usize,
+    params: ChainParams,
+    /// Anchor signatures collected per target: (height, id) -> validator -> witness.
+    anchor_pool: HashMap<(u64, String), std::collections::BTreeMap<String, Value>>,
+    anchor_signed: HashSet<(u64, String)>,
     me: Option<Arc<Identity>>,
     net: Net,
     store: Store,
@@ -232,31 +250,46 @@ impl Node {
     pub fn new(g: &Genesis, me: Option<Identity>, net: Net, mut store: Store, cfg: Config, shared: Arc<RwLock<Shared>>, tx: mpsc::Sender<Ev>) -> Node {
         let chain = g.chain.clone();
         let gst = g.state();
-        store.put_genesis_state(&gst.to_value(), &gst.root()).expect("db");
-        let mut hist = HistCache(vec![(0, gst.validators.clone())]);
+        store.put_genesis(&gst.to_value(), &gst.root(), gst.supply, gst.time, &tvk::state::validators_value(&gst.validators)).expect("db");
+        let mut hist = HistCache(vec![]);
+        for (hh, vb) in store.sets().expect("db") {
+            let vals = codec::decode(&vb).ok().and_then(|v| v.as_list().ok().map(|l| l.iter().map(|x| Validator::parse(x).unwrap()).collect::<Vec<_>>())).expect("stored set");
+            hist.push(hh, &vals);
+        }
         let (st, tip_id) = match store.tip().expect("db") {
             None => (gst, g.genesis_block_id()),
             Some((h, id)) => {
-                // Rebuild validator-set history and load the tip state; check
-                // the stored state's root against the finalized header.
-                for hh in 1..=h {
-                    let sb = store.state(hh).unwrap().expect("state missing");
-                    let s = State::parse(&codec::decode(&sb).unwrap()).unwrap();
-                    hist.push(hh, &s.validators);
+                // Load the newest snapshot and replay stored blocks to the tip,
+                // re-verifying every block (signatures, transitions, roots).
+                let (sh, sb) = store.snapshot_at_or_below(h).expect("db").expect("snapshot missing");
+                let mut s = State::parse(&codec::decode(&sb).unwrap()).expect("stored snapshot");
+                let mut parent = if sh == 0 { g.genesis_block_id() } else { store.block(sh).unwrap().unwrap().0 };
+                for hh in sh + 1..=h {
+                    let (bid, bb, _) = store.block(hh).unwrap().expect("block missing");
+                    let b = Block::parse(&codec::decode(&bb).unwrap(), &chain).unwrap();
+                    s = apply_block(&s, &parent, &b, &g.params, &hist).expect("stored block failed to replay");
+                    parent = bid;
                 }
-                let sb = store.state(h).unwrap().unwrap();
-                let s = State::parse(&codec::decode(&sb).unwrap()).expect("stored state");
-                let (_, bb, _) = store.block(h).unwrap().unwrap();
-                let b = Block::parse(&codec::decode(&bb).unwrap(), &chain).unwrap();
-                assert_eq!(b.header.new_root, s.root(), "stored state root mismatch at tip");
+                assert_eq!(parent, id, "replayed tip id mismatch");
                 assert!(s.supply_ok(), "supply invariant violated in stored state");
+                if sh < h {
+                    log(&format!("restored from snapshot h={sh}, replayed {} blocks", h - sh));
+                }
                 (s, id)
             }
         };
         let me_id = me.as_ref().map(|i| i.id.clone());
         let engine = Engine::new(me_id, st.height + 1, engine_vals(&st));
+        let st_arc = Arc::new(st.clone());
+        let root = st.root();
         let mut n = Node {
             chain,
+            st_arc,
+            root,
+            pending_len: usize::MAX,
+            params: g.params.clone(),
+            anchor_pool: HashMap::new(),
+            anchor_signed: HashSet::new(),
             me: me.map(Arc::new),
             net,
             store,
@@ -287,7 +320,7 @@ impl Node {
         };
         n.restore_consensus();
         n.publish();
-        log(&format!("node up: chain {}.. height {} root {}..", &n.chain[..16], n.st.height, &n.st.root()[..16]));
+        log(&format!("node up: chain {}.. height {} root {}..", &n.chain[..16], n.st.height, &n.root[..16]));
         n
     }
 
@@ -335,16 +368,21 @@ impl Node {
         }
     }
 
-    pub fn publish(&self) {
+    pub fn publish(&mut self) {
         let mut s = self.shared.write().unwrap();
-        s.chain = self.chain.clone();
-        s.height = self.st.height;
-        s.block_id = self.tip_id.clone();
-        s.root = self.st.root();
-        s.state = Some(Arc::new(self.st.clone()));
+        if s.height != self.st.height || s.state.is_none() {
+            s.chain = self.chain.clone();
+            s.root = self.root.clone();
+            s.block_id = self.tip_id.clone();
+            s.state = Some(self.st_arc.clone());
+            s.height = self.st.height;
+        }
         s.peers = self.net.peer_count();
         s.mempool = self.mempool.len();
-        s.pending = Arc::new(self.mempool.txs.keys().cloned().collect());
+        if self.pending_len != self.mempool.len() {
+            self.pending_len = self.mempool.len();
+            s.pending = Arc::new(self.mempool.txs.keys().cloned().collect());
+        }
         s.round = self.engine.round;
         s.halted = self.halted.clone();
         s.bytes_in = self.net.bytes_in.load(std::sync::atomic::Ordering::Relaxed);
@@ -361,15 +399,93 @@ impl Node {
 
     pub fn boot(&mut self) {
         if !self.started {
-            self.schedule(Duration::from_millis(self.cfg.pacing_ms), Ev::StartHeight(self.h()));
+            self.schedule(Duration::from_millis(self.cfg.min_block_ms), Ev::PaceCheck(self.h()));
         }
+        self.sign_anchor_if_due();
+    }
+
+    /// Adaptive pacing (T6, non-normative): enter round 0 once the minimum gap
+    /// has passed and a transaction is waiting, or at the heartbeat.
+    fn pace_check(&mut self, h: u64, reschedule: bool) {
+        if h != self.h() || self.started {
+            return;
+        }
+        let el = self.last_commit.elapsed();
+        if (el >= Duration::from_millis(self.cfg.min_block_ms) && self.mempool.len() > 0) || el >= Duration::from_millis(self.cfg.heartbeat_ms) {
+            self.handle(Ev::StartHeight(h));
+        } else if reschedule {
+            self.schedule(Duration::from_millis(50), Ev::PaceCheck(h));
+        }
+    }
+
+    /// A peer already started this height: join it once our own minimum gap passed.
+    fn join_if_peer_started(&mut self, h: u64) {
+        if h == self.h() && !self.started && self.last_commit.elapsed() >= Duration::from_millis(self.cfg.min_block_ms) {
+            self.handle(Ev::StartHeight(h));
+        }
+    }
+
+    /// Validators sign the pending anchor target with their hash-based anchor keys.
+    fn sign_anchor_if_due(&mut self) {
+        let Some(me) = self.me.clone() else { return };
+        let Some(anchor_keys) = me.anchor.as_ref() else { return };
+        let _ = anchor_keys;
+        let Some((th, tid)) = self.st.anchor.pending.clone() else { return };
+        if self.st.validator(&me.id).is_none() || !self.anchor_signed.insert((th, tid.clone())) {
+            return;
+        }
+        let bytes = codec::d("anchor", &self.chain, &ledger::AnchorCert::signed_obj(th, &tid));
+        let tx = self.tx.clone();
+        tokio::task::spawn_blocking(move || {
+            let w = me.anchor.as_ref().unwrap().sign_bytes(&bytes).expect("anchor sign").to_value();
+            let wire = Value::l(vec![Value::u(th), Value::s(&tid), Value::s(&me.id), w]);
+            let _ = tx.blocking_send(Ev::SignedAnchor { height: th, id: tid, wire });
+        });
+    }
+
+    fn on_anchor_sig(&mut self, from: Option<PeerId>, payload: Value) {
+        let Ok(f) = payload.tuple(4) else { return };
+        let (Ok(th), Ok(tid), Ok(vid)) = (f[0].as_u64(), f[1].as_hex(128), f[2].as_id()) else { return };
+        if self.st.anchor.pending.as_ref() != Some(&(th, tid.to_string())) {
+            return;
+        }
+        let key = (th, tid.to_string());
+        if self.anchor_pool.get(&key).is_some_and(|m| m.contains_key(vid)) {
+            return;
+        }
+        let Some(v) = self.st.validator(vid) else { return };
+        let bytes = codec::d("anchor", &self.chain, &ledger::AnchorCert::signed_obj(th, tid));
+        if !v.anchor.live(&self.st.sunset) || !v.anchor.verify_bytes(&bytes, &f[3]) {
+            return;
+        }
+        self.anchor_pool.entry(key).or_default().insert(vid.to_string(), f[3].clone());
+        if from.is_none() || self.cfg.relay {
+            self.net.broadcast("anchor_sig", payload, from);
+        }
+    }
+
+    /// A certificate for the pending anchor target, if we hold quorum weight.
+    fn anchor_cert(&self) -> Option<ledger::AnchorCert> {
+        let (th, tid) = self.st.anchor.pending.clone()?;
+        let sigs = self.anchor_pool.get(&(th, tid.clone()))?;
+        let w: u64 = sigs.keys().filter_map(|id| self.st.validator(id)).map(|v| v.weight).sum();
+        if !self.st.quorum(w) {
+            return None;
+        }
+        Some(ledger::AnchorCert { height: th, id: tid, sigs: sigs.iter().map(|(k, v)| (k.clone(), v.clone())).collect() })
+    }
+
+    /// Signing keys for proposals/votes (T6): vote keys while live, else anchor keys.
+    fn use_anchor_keys(&self) -> bool {
+        let Some(me) = &self.me else { return false };
+        self.st.validator(&me.id).is_some_and(|v| !v.vote.live(&self.st.sunset))
     }
 
     fn drive(&mut self, f: impl FnOnce(&mut Engine, &mut dyn tvk::consensus::Oracle)) {
         if self.halted.is_some() {
             return;
         }
-        let mut o = Oracle { prior: &self.st, parent: &self.tip_id, chain: &self.chain, hist: &self.hist, blocks: &mut self.blocks };
+        let mut o = Oracle { prior: &self.st, parent: &self.tip_id, params: &self.params, hist: &self.hist, blocks: &mut self.blocks };
         f(&mut self.engine, &mut o);
         let acts = self.engine.take_actions();
         self.process(acts);
@@ -456,8 +572,8 @@ impl Node {
                 }
             }
             Ev::SignedProposal { h, r, wire, prop } => {
-                // Hold a fresh round-0 proposal until 2 s after the local commit.
-                let hold = Duration::from_millis(self.cfg.pacing_ms).saturating_sub(self.last_commit.elapsed());
+                // Hold a fresh round-0 proposal until the minimum gap after the local commit.
+                let hold = Duration::from_millis(self.cfg.min_block_ms).saturating_sub(self.last_commit.elapsed());
                 if h == self.h() && r == 0 && !hold.is_zero() {
                     self.schedule(hold, Ev::SignedProposal { h, r, wire, prop });
                     return;
@@ -473,6 +589,11 @@ impl Node {
                 let (code, m) = self.submit_tx(t, None);
                 log(&format!("own tx: {code} {m}"));
             }
+            Ev::SignedAnchor { height, id, wire } => {
+                log(&format!("signed anchor for h={height} {}..", &id[..12]));
+                self.on_anchor_sig(None, wire);
+            }
+            Ev::PaceCheck(h) => self.pace_check(h, true),
             Ev::Api(ApiReq::SubmitTx(t, reply)) => {
                 let r = self.submit_tx(t, None);
                 let _ = reply.send(r);
@@ -530,11 +651,12 @@ impl Node {
             return (409, "already finalized".into());
         }
         let h = self.h();
-        match self.mempool.admit(tx, &self.st, h, &self.chain, &self.hist) {
+        match self.mempool.admit(tx, &self.st, h, &self.params, &self.hist) {
             Ok(()) => {
                 if from.is_none() || self.cfg.relay {
                     self.net.broadcast("tx", t, from);
                 }
+                self.pace_check(h, false);
                 (202, txid)
             }
             Err(Reject::Invalid(m)) => (400, m),
@@ -556,7 +678,7 @@ impl Node {
             "proposal" => self.on_proposal(p, payload),
             "commit" | "block" => self.on_commit_msg(p, kind, payload),
             "get_tip" => {
-                let tip = Value::l(vec![Value::u(self.st.height), Value::s(&self.tip_id), Value::s(self.st.root())]);
+                let tip = Value::l(vec![Value::u(self.st.height), Value::s(&self.tip_id), Value::s(&self.root)]);
                 self.net.send(p, "tip", tip);
             }
             "tip" => {
@@ -581,6 +703,7 @@ impl Node {
                 }
             }
             "get_peers" => self.net.send(p, "peers", Value::empty()),
+            "anchor_sig" => self.on_anchor_sig(Some(p), payload),
             "job_result" | "channel_state" | "peers" | "error" => {}
             _ => {}
         }
@@ -601,7 +724,7 @@ impl Node {
     fn auth_vote(&self, payload: &Value) -> Option<Vote> {
         let v = Vote::parse(payload).ok()?;
         let val = self.st.validator(&v.validator)?;
-        if !v.verify(&self.chain, &val.policy) {
+        if !v.verify(&self.chain, val, &self.st.sunset) {
             return None;
         }
         Some(v)
@@ -613,6 +736,9 @@ impl Node {
         }
         let Ok(v) = Vote::parse(&payload) else { return };
         let h = self.h();
+        if v.height == h {
+            self.join_if_peer_started(h);
+        }
         if v.height == h + 1 || (v.height == h && !self.started) {
             self.buffer(p, "vote", payload);
             return;
@@ -697,6 +823,9 @@ impl Node {
             Some((h, r, vr, pv[3].clone(), pol, f[1].as_id().ok()?.to_string(), f[2].clone()))
         })();
         let Some((h, r, vr, bv, pol, leader, wit)) = parsed else { return };
+        if h == self.h() {
+            self.join_if_peer_started(h);
+        }
         if h == self.h() + 1 || (h == self.h() && !self.started) {
             self.buffer(p, "proposal", payload);
             return;
@@ -712,10 +841,16 @@ impl Node {
         let Some(lv) = self.st.validator(&leader) else { return };
         let f = payload.as_list().unwrap();
         let signed = Value::l(vec![f[0].clone(), f[1].clone()]);
-        if !lv.policy.verify("proposal", &self.chain, &signed, &wit) {
+        if !lv.signing(&self.st.sunset).verify_live(&self.st.sunset, "proposal", &self.chain, &signed, &wit) {
             return;
         }
         let Ok(block) = Block::parse(&bv, &self.chain) else { return };
+        // Honest-clock voting rule (T5): ignore a fresh proposal from the future;
+        // the propose timeout then yields a nil prevote.
+        if vr.is_none() && block.header.time > now_ms() + MAX_FUTURE_MS {
+            log(&format!("ignoring proposal h={h} r={r}: block time {} ms ahead of local clock", block.header.time - now_ms()));
+            return;
+        }
         // pol: sorted by validator id, unique, authenticated prevotes.
         let mut epol = Vec::new();
         let mut last: Option<String> = None;
@@ -741,7 +876,7 @@ impl Node {
     /// `commit` / `block` [B,QC]: verify full QC and transition; finalize.
     fn on_commit_msg(&mut self, p: PeerId, kind: &str, payload: Value) {
         let Ok(f) = payload.tuple(2) else { return };
-        let Ok(hf) = f[0].tuple(2).and_then(|b| b[0].tuple(9)) else { return };
+        let Ok(hf) = f[0].tuple(3).and_then(|b| b[0].tuple(11)) else { return };
         let Ok(bh) = hf[1].as_u64() else { return };
         if bh <= self.st.height {
             return; // already final here: no need to hash/verify
@@ -761,7 +896,7 @@ impl Node {
         let id = block.id.clone();
         self.blocks.entry(id.clone()).or_insert(Entry { block, result: None });
         // Validate execution through the oracle (cached), then commit.
-        let mut o = Oracle { prior: &self.st, parent: &self.tip_id, chain: &self.chain, hist: &self.hist, blocks: &mut self.blocks };
+        let mut o = Oracle { prior: &self.st, parent: &self.tip_id, params: &self.params, hist: &self.hist, blocks: &mut self.blocks };
         match tvk::consensus::Oracle::validity(&mut o, &id) {
             Some(true) => {
                 for (v, w) in evs.iter().zip(f[1].as_list().unwrap()) {
@@ -869,9 +1004,11 @@ impl Node {
     fn spawn_vote_sign(&self, h: u64, r: u64, precommit: bool, bytes: Vec<u8>) {
         let me = self.me.clone().unwrap();
         let tx = self.tx.clone();
+        let anchor = self.use_anchor_keys();
         tokio::task::spawn_blocking(move || {
-            let w = me.keys.sign_bytes(&bytes).expect("sign").to_value();
-            // Reconstruct V from the signed bytes: D = ["TVK1","vote",chain,obj].
+            let keys = if anchor { me.anchor.as_ref() } else { me.vote.as_ref() }.expect("validator signing keys missing");
+            let w = keys.sign_bytes(&bytes).expect("sign").to_value();
+            // Reconstruct V from the signed bytes: D = ["TVK2","vote",chain,obj].
             let d = codec::decode(&bytes).unwrap();
             let obj = d.as_list().unwrap()[3].clone();
             let mut f = obj.as_list().unwrap().to_vec();
@@ -894,9 +1031,10 @@ impl Node {
                 (e.block.clone(), Some(vr), pw, pol)
             }
             None => {
-                let cands = self.mempool.candidates(&self.st, h, ledger::MAX_TXS * 4);
+                let cands = self.mempool.candidates(&self.st, h, ledger::MAX_TXS * 2);
                 ledger::prewarm(&self.st, &cands, &self.chain, 8);
-                let (b, st) = build_block(&self.st, &self.tip_id, &cands, &self.chain, &self.hist);
+                let cert = self.anchor_cert();
+                let (b, st) = build_block(&self.st, &self.tip_id, &cands, &self.params, &self.hist, now_ms(), cert);
                 let id = b.id.clone();
                 self.blocks.insert(id, Entry { block: b.clone(), result: Some(Ok(st)) });
                 (b, None, vec![], vec![])
@@ -915,8 +1053,10 @@ impl Node {
         let prop = EProposal { round, valid_round: vr, block: block.id.clone(), pol };
         log(&format!("proposing h={h} r={round} txs={} vr={vr:?}", block.txs.len()));
         let tx = self.tx.clone();
+        let anchor = self.use_anchor_keys();
         tokio::task::spawn_blocking(move || {
-            let w = me.keys.sign_bytes(&bytes).expect("sign").to_value();
+            let keys = if anchor { me.anchor.as_ref() } else { me.vote.as_ref() }.expect("validator signing keys missing");
+            let w = keys.sign_bytes(&bytes).expect("sign").to_value();
             let wire = Value::l(vec![pv, Value::s(&me.id), w]);
             let _ = tx.blocking_send(Ev::SignedProposal { h, r: round, wire, prop });
         });
@@ -941,14 +1081,27 @@ impl Node {
         let h = b.header.height;
         let txids: Vec<String> = b.txs.iter().map(|t| t.txid.clone()).collect();
         let root = st.root();
+        let snapshot = (h % crate::store::SNAPSHOT_EVERY == 0).then(|| st.to_value());
+        let set_changed = (st.validators != self.st.validators).then(|| tvk::state::validators_value(&st.validators));
         // Durable before anything is announced.
-        self.store.commit_block(h, &id, &b.value, &qc, &st.to_value(), &root, &txids).expect("db: commit failed");
+        self.store
+            .commit_block(h, &id, &b.value, &qc, (&root, st.supply, st.time, st.anchor.last_height), snapshot.as_ref(), set_changed.as_ref(), &txids)
+            .expect("db: commit failed");
         let commit_msg = Value::l(vec![b.value.clone(), qc]);
         self.net.broadcast("commit", commit_msg, None);
         let dt = self.last_commit.elapsed().as_millis();
         self.last_commit = Instant::now();
-        log(&format!("COMMIT h={h} r={round} id={}.. txs={} supply={} ({} atoms) +{dt}ms", &id[..12], b.txs.len(), tvk::state::fmt_pqn(st.supply), st.supply));
+        log(&format!(
+            "COMMIT h={h} r={round} id={}.. txs={} supply={} ({} atoms) anchored={} +{dt}ms",
+            &id[..12],
+            b.txs.len(),
+            tvk::state::fmt_pqn(st.supply),
+            st.supply,
+            st.anchor.last_height
+        ));
         self.hist.push(h, &st.validators);
+        self.root = root.clone();
+        self.st_arc = Arc::new(st.clone());
         self.st = st;
         self.tip_id = id;
         self.mempool.on_commit(&self.st, h + 1);
@@ -965,13 +1118,13 @@ impl Node {
             s.last_commit_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
         }
         self.submit_evidence();
-        // E-07 pacing: enter round 0 of the next height 2 s after local commit.
-        // The round-0 leader starts ~600 ms earlier so it can build and sign
-        // during the gap; the proposal itself is still released no earlier
-        // than 2 s after commit (see SignedProposal).
-        let leader = self.me.as_ref().is_some_and(|m| self.engine.proposer(0) == m.id);
-        let lead = if leader { PROPOSER_LEAD_MS.min(self.cfg.pacing_ms) } else { 0 };
-        self.schedule(Duration::from_millis(self.cfg.pacing_ms - lead), Ev::StartHeight(h + 1));
+        // Adaptive pacing: next round 0 after the minimum gap if transactions
+        // wait, else at the heartbeat (see pace_check).
+        self.schedule(Duration::from_millis(self.cfg.min_block_ms), Ev::PaceCheck(h + 1));
+        // Anchors: drop signatures for old targets, sign the new one.
+        let pend = self.st.anchor.pending.clone();
+        self.anchor_pool.retain(|k, _| Some(k) == pend.as_ref());
+        self.sign_anchor_if_due();
         // Drop buffered messages that are now stale.
         let next = h + 1;
         self.future.retain(|(_, k, v)| msg_height(k, v).is_none_or(|x| x >= next));

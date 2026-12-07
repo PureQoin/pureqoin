@@ -24,7 +24,7 @@ PENDING  fa3a717adcceb01959108514bb49209a7ed708cd54c74b45e0a3846ae4c381a417e4d03
 
 [11:58:20] == v4-rtt0-loss0: starting nodes
 
-[11:58:28] creating 800 funded sender accounts (secrets stay in /Users/martin/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
+[11:58:28] creating 800 funded sender accounts (secrets stay in ~/Documents/kratt/pureqoin/pureqoin/devnet-bench-4)
 
 [12:02:28] -- v4-rtt0-loss0 rate 1 TPS for 600 s
    finalized TPS 1.00  p95 4714 ms  admitted 600/600  stable=True

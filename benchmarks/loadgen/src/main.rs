@@ -1,9 +1,12 @@
-//! pqn-bench: reproducible PureQoin benchmarks with real SLH-DSA signatures.
+//! pqn-bench: reproducible PureQoin TVK/2 benchmarks with real signatures
+//! (ML-DSA-44 everyday accounts; ML-DSA-87 votes; SLH-DSA anchors).
 //!
-//!   accounts  — generate, register and fund K suite-1 sender accounts (tree funding)
+//!   accounts  — generate, register and fund K suite-3 sender accounts (tree funding)
 //!   l1        — offered-rate L1 payment load; per-tx CSV, per-second CSV, summary JSON
 //!   channels  — P independent funded bilateral channels; off-chain updates over local
 //!               TCP between party threads; stale close + challenge; settlement; totals
+//!   hops      — multi-hop hash-locked payments A -> hub -> B (4 joint states per
+//!               payment), optional on-chain dispute resolved by a preimage reveal
 //!
 //! Nothing here bypasses verification: every tx is fully signed and goes through
 //! POST /v1/tx and consensus; finality is read from finalized blocks with QCs.
@@ -90,6 +93,25 @@ enum Cmd {
         /// Skip the close/settle phase (pure L2 throughput sweep).
         #[arg(long)]
         no_settle: bool,
+        #[arg(long, default_value = "")]
+        label: String,
+    },
+    Hops {
+        #[arg(long)]
+        node: String,
+        #[arg(long = "funder")]
+        funders: Vec<PathBuf>,
+        #[arg(long, default_value_t = 200)]
+        payments: u64,
+        #[arg(long, default_value_t = 1000)]
+        amount: u64,
+        #[arg(long, default_value_t = 10_000_000)]
+        deposit: u64,
+        #[arg(long)]
+        out: PathBuf,
+        /// Leave the last payment's locks unresolved; settle it on chain via a preimage reveal.
+        #[arg(long)]
+        dispute: bool,
         #[arg(long, default_value = "")]
         label: String,
     },
@@ -194,7 +216,7 @@ fn register_all(http: &Http, node: &str, chain: &str, ids: &[Identity]) {
     let h = http.height(node);
     let mut txids = Vec::new();
     for id in ids {
-        let u = Tx::unsigned(Kind::Register, &id.id, 0, h + 900, 0, vec![id.policy().to_value()]);
+        let u = Tx::unsigned(Kind::Register, &id.id, 0, h + 900, 0, vec![id.policy().to_value(), Value::s("none")]);
         let t = ledger::sign_tx(&id.keys, chain, u.clone(), Value::empty()).unwrap();
         let (c, b) = http.post(node, &t);
         assert!(c == 202 || c == 409, "register failed {c} {b}");
@@ -335,12 +357,15 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
     let recs: Arc<Mutex<Vec<Option<Rec>>>> = Arc::new(Mutex::new(Vec::new()));
     let total = (rate * duration as f64).round() as usize;
     recs.lock().unwrap().resize(total, None);
+    // Current height for tx expiry, refreshed by the finality tracker (avoids a
+    // status request per transaction).
+    let cur_h = Arc::new(AtomicU64::new(h0));
     let (jtx, jrx) = mpsc::sync_channel::<(usize, u64)>(100_000);
     let jrx = Arc::new(Mutex::new(jrx));
     let mut workers = Vec::new();
     let rr = Arc::new(AtomicU64::new(0));
     for _ in 0..threads {
-        let (jrx, ids, state, recs, nodes, chain, rr) = (jrx.clone(), ids.clone(), state.clone(), recs.clone(), nodes.clone(), chain.clone(), rr.clone());
+        let (jrx, ids, state, recs, nodes, chain, rr, cur_h) = (jrx.clone(), ids.clone(), state.clone(), recs.clone(), nodes.clone(), chain.clone(), rr.clone(), cur_h.clone());
         workers.push(std::thread::spawn(move || {
             let http = Http::new();
             let mut lcg = seed;
@@ -354,7 +379,7 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
                     to = (to + 1) % ids.len();
                 }
                 let mut st = state[s].lock().unwrap();
-                let h = http.height(&nodes[0]);
+                let h = cur_h.load(Ordering::Relaxed);
                 let u = Tx::unsigned(Kind::Pay, &ids[s].id, st.0, h + 500, st.1, vec![Value::s(&ids[to].id), Value::u(1)]);
                 let t = ledger::sign_tx(&ids[s].keys, &chain, u.clone(), Value::empty()).unwrap();
                 let node = &nodes[rr.fetch_add(1, Ordering::Relaxed) as usize % nodes.len()];
@@ -372,12 +397,13 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
     let blockinfo: Arc<Mutex<Vec<(u64, u64, usize, usize)>>> = Arc::new(Mutex::new(Vec::new())); // h, ts, txs, bytes
     let stop = Arc::new(AtomicU64::new(0));
     let tracker = {
-        let (finals, blockinfo, stop, node, chain) = (finals.clone(), blockinfo.clone(), stop.clone(), nodes[0].clone(), chain.clone());
+        let (finals, blockinfo, stop, node, chain, cur_h) = (finals.clone(), blockinfo.clone(), stop.clone(), nodes[0].clone(), chain.clone(), cur_h.clone());
         std::thread::spawn(move || {
             let http = Http::new();
             let mut next = h0 + 1;
             while stop.load(Ordering::Relaxed) == 0 {
                 let tip = http.height(&node);
+                cur_h.store(tip.max(cur_h.load(Ordering::Relaxed)), Ordering::Relaxed);
                 while next <= tip {
                     if let Some(b) = http.get(&format!("{node}/v1/block/{next}")) {
                         let ts = b["ts_ms"].as_u64().unwrap();
@@ -571,7 +597,7 @@ fn channels(node: String, funder_dirs: Vec<PathBuf>, pairs: usize, updates: u64,
     let chain = http.chain(&node);
     let funders: Vec<Identity> = funder_dirs.iter().map(|d| Identity::load(d).unwrap()).collect();
     eprintln!("channels: {pairs} pairs x {updates} off-chain updates, deposit {deposit}");
-    let ids = gen_identities(pairs * 2, &[Suite::Sha2_256f]);
+    let ids = gen_identities(pairs * 2, &[Suite::MlDsa44]);
     register_all(&http, &node, &chain, &ids);
     fund_tree(&http, &node, &chain, &funders, &ids, deposit + 20 * ledger::FEE);
     let liquid0: Vec<u64> = ids.iter().map(|i| http.account(&node, &i.id).unwrap().2).collect();
@@ -636,7 +662,7 @@ fn channels(node: String, funder_dirs: Vec<PathBuf>, pairs: usize, updates: u64,
                     let mut states = Vec::new();
                     for k in 1..=updates {
                         let t0 = Instant::now();
-                        let c = ChanState::make(&cid, k, deposit - k, k);
+                        let c = ChanState::make(&cid, k, deposit - k, k, &[]);
                         let wa = ledger::sign_channel(&a.keys, &chain, &c).unwrap();
                         send_frame(&mut s, &Value::l(vec![c.clone(), wa.clone()]));
                         let r = recv_frame(&mut s);
@@ -672,7 +698,7 @@ fn channels(node: String, funder_dirs: Vec<PathBuf>, pairs: usize, updates: u64,
         "label": label, "kind": "L2 bilateral channel updates (CONDITIONAL, not globally final)", "pairs": pairs, "updates_per_pair": updates, "deposit": deposit,
         "conditional_updates": n_updates, "wall_s": l2_secs, "aggregate_updates_per_s": n_updates as f64 / l2_secs,
         "ack_latency_ms": {"p50": p50, "p95": p95, "p99": p99},
-        "transport": "local TCP between party threads on one host (same model/signature costs: every update = 2 SLH-DSA-SHA2-256f signatures + 2 verifications)",
+        "transport": "local TCP between party threads on one host (same model/signature costs: every update = 2 ML-DSA-44 signatures + 2 verifications)",
         "hardware": hw(),
     });
     if no_settle {
@@ -724,12 +750,10 @@ fn channels(node: String, funder_dirs: Vec<PathBuf>, pairs: usize, updates: u64,
         let (c3, b3) = http.post(&node, &ledger::sign_tx(&b.keys, &chain, u, Value::empty()).unwrap());
         challenge["early_settle_rejected"] = json!({"http": c3, "body": b3});
     }
-    // Wait for the dispute window (100 finalized blocks) then settle all.
-    let deadline = *close_heights.iter().max().unwrap() + 100;
-    eprintln!("waiting for dispute window: height > {deadline} (now {})", http.height(&node));
-    while http.height(&node) <= deadline {
-        std::thread::sleep(Duration::from_secs(2));
-    }
+    // Wait for the dispute window (time-based in TVK/2) then settle all.
+    let _ = &close_heights;
+    let deadline = cids.iter().filter_map(|c| http.get(&format!("{node}/v1/channels/{c}"))).filter_map(|j| j["channel"][9].as_str().and_then(|x| x.parse::<u64>().ok())).max().unwrap_or(0);
+    wait_chain_time(&http, &node, deadline);
     let h = http.height(&node);
     let mut settles = Vec::new();
     for p in 0..pairs {
@@ -764,13 +788,143 @@ fn channels(node: String, funder_dirs: Vec<PathBuf>, pairs: usize, updates: u64,
     let st = http.get(&format!("{node}/v1/status")).unwrap();
     summary["settlement"] = json!({
         "l1_txs": {"open": pairs, "close": pairs, "challenge": if dispute { 1 } else { 0 }, "settle": pairs},
-        "dispute": challenge, "dispute_window_blocks": 100, "close_to_settle_wall_s": settle_wall,
+        "dispute": challenge, "dispute_deadline_time": deadline, "close_to_settle_wall_s": settle_wall,
         "totals_ok": ok, "sum_deposits": sum_dep, "sum_settled_balances": sum_final,
         "chain_supply_after": st["supply"], "open_channels_after": "all settled"
     });
     std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();
     println!("{}", serde_json::to_string(&summary).unwrap());
     if !ok {
+        std::process::exit(1);
+    }
+}
+
+/// Wait until the chain's finalized time exceeds `t` (ms). Heartbeat blocks
+/// advance chain time even without transactions.
+fn wait_chain_time(http: &Http, node: &str, t: u64) {
+    eprintln!("waiting for chain time > {t} (dispute window)");
+    loop {
+        let ct: u64 = http.get(&format!("{node}/v1/status")).and_then(|s| s["time"].as_str().and_then(|x| x.parse().ok())).unwrap_or(0);
+        if ct > t {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
+/// Sign a channel state with both parties and verify both halves.
+fn joint(c: &Value, ka: &Identity, kb: &Identity, chain: &str) -> (Value, Value) {
+    let wa = ledger::sign_channel(&ka.keys, chain, c).unwrap();
+    let wb = ledger::sign_channel(&kb.keys, chain, c).unwrap();
+    assert!(ka.policy().verify("channel", chain, c, &wa) && kb.policy().verify("channel", chain, c, &wb));
+    (c.clone(), Value::l(vec![wa, wb]))
+}
+
+/// Multi-hop hash-locked payments A -> hub -> B over two channels.
+#[allow(clippy::too_many_arguments)]
+fn hops(node: String, funder_dirs: Vec<PathBuf>, payments: u64, amount: u64, deposit: u64, out: PathBuf, dispute: bool, label: String) {
+    use tvk::state::{lock_hash, Lock};
+    std::fs::create_dir_all(&out).unwrap();
+    let http = Http::new();
+    let chain = http.chain(&node);
+    let g = tvk::state::Genesis::parse(&jv(&http.get(&format!("{node}/v1/genesis")).unwrap())).unwrap();
+    let dispute_ms = g.params.dispute_ms;
+    let funders: Vec<Identity> = funder_dirs.iter().map(|d| Identity::load(d).unwrap()).collect();
+    let ids = gen_identities(3, &[Suite::MlDsa44]);
+    let (a, hub, b) = (&ids[0], &ids[1], &ids[2]);
+    register_all(&http, &node, &chain, &ids);
+    fund_tree(&http, &node, &chain, &funders, &ids, deposit + 20 * ledger::FEE);
+    let liquid0: Vec<u64> = ids.iter().map(|i| http.account(&node, &i.id).unwrap().2).collect();
+    // Channel 1: A opens to hub. Channel 2: hub opens to B.
+    let h = http.height(&node);
+    let mut opens = Vec::new();
+    for (x, y) in [(a, hub), (hub, b)] {
+        let (n, pv, _) = http.account(&node, &x.id).unwrap();
+        let u = Tx::unsigned(Kind::ChannelOpen, &x.id, n + 1, h + 200, pv, vec![Value::s(&y.id), Value::u(deposit)]);
+        assert_eq!(http.post(&node, &ledger::sign_tx(&x.keys, &chain, u.clone(), Value::empty()).unwrap()).0, 202);
+        opens.push(ledger::txid(&chain, &u));
+    }
+    http.wait_all(&node, &opens, Duration::from_secs(600));
+    let (c1, c2) = (opens[0].clone(), opens[1].clone());
+    let t_now: u64 = http.get(&format!("{node}/v1/status")).unwrap()["time"].as_str().unwrap().parse().unwrap();
+    // Expiries: downstream (hub->B) shorter than upstream (A->hub) so the hub can
+    // always claim upstream after learning the preimage downstream.
+    let (exp2, exp1) = (t_now + 4 * dispute_ms + 120_000, t_now + 6 * dispute_ms + 240_000);
+    let (mut s1, mut s2) = ((0u64, deposit, 0u64), (0u64, deposit, 0u64)); // (seq, bal_a, bal_b)
+    let mut last1 = None;
+    let mut last2 = None;
+    let mut lat = Vec::new();
+    let mut pending: Option<(String, String)> = None;
+    let t_l2 = Instant::now();
+    for k in 1..=payments {
+        let t0 = Instant::now();
+        let pre = hex::encode(tvk::crypto::random_bytes::<32>()); // B's invoice secret
+        let hash = lock_hash(&pre);
+        let l1 = Lock { hash: hash.clone(), ab: true, amount, expiry: exp1 };
+        let l2 = Lock { hash: hash.clone(), ab: true, amount, expiry: exp2 };
+        s1 = (s1.0 + 1, s1.1 - amount, s1.2);
+        last1 = Some(joint(&ChanState::make(&c1, s1.0, s1.1, s1.2, std::slice::from_ref(&l1)), a, hub, &chain));
+        s2 = (s2.0 + 1, s2.1 - amount, s2.2);
+        last2 = Some(joint(&ChanState::make(&c2, s2.0, s2.1, s2.2, std::slice::from_ref(&l2)), hub, b, &chain));
+        if dispute && k == payments {
+            pending = Some((pre, hash));
+            break; // hub disappears: locks stay open on both channels
+        }
+        assert_eq!(lock_hash(&pre), hash); // B reveals the preimage to the hub
+        s2 = (s2.0 + 1, s2.1, s2.2 + amount);
+        last2 = Some(joint(&ChanState::make(&c2, s2.0, s2.1, s2.2, &[]), hub, b, &chain));
+        s1 = (s1.0 + 1, s1.1, s1.2 + amount);
+        last1 = Some(joint(&ChanState::make(&c1, s1.0, s1.1, s1.2, &[]), a, hub, &chain));
+        lat.push(t0.elapsed().as_secs_f64() * 1000.0);
+    }
+    let l2_secs = t_l2.elapsed().as_secs_f64();
+    let done = lat.len();
+    let (p50, p95) = (percentile(&mut lat.clone(), 50.0), percentile(&mut lat, 95.0));
+    eprintln!("hops: {done} routed payments in {l2_secs:.2}s ({:.1}/s), p50 {p50:.2} ms p95 {p95:.2} ms", done as f64 / l2_secs);
+    // On chain: close both channels with the latest joint states.
+    let send = |who: &Identity, kind: Kind, args: Vec<Value>| -> String {
+        let (n, pv, _) = http.account(&node, &who.id).unwrap();
+        let u = Tx::unsigned(kind, &who.id, n + 1, http.height(&node) + 200, pv, args);
+        let (code, body) = http.post(&node, &ledger::sign_tx(&who.keys, &chain, u.clone(), Value::empty()).unwrap());
+        assert_eq!(code, 202, "{kind:?}: {body}");
+        let id = ledger::txid(&chain, &u);
+        http.wait_all(&node, &[id.clone()], Duration::from_secs(600));
+        id
+    };
+    let (cs1, w1) = last1.unwrap();
+    let (cs2, w2) = last2.unwrap();
+    // B closes channel 2 and (dispute) reveals the preimage on chain; the hub
+    // learns it there and claims upstream on channel 1.
+    send(b, Kind::ChannelClose, vec![Value::s(&c2), cs2, w2]);
+    send(hub, Kind::ChannelClose, vec![Value::s(&c1), cs1, w1]);
+    let mut reveal = J::Null;
+    if let Some((pre, hash)) = &pending {
+        send(b, Kind::ChannelReveal, vec![Value::s(&c2), Value::s(pre)]);
+        let ch = http.get(&format!("{node}/v1/channels/{c2}")).unwrap();
+        let learned = ch["channel"][11].as_array().map(|r| r.iter().any(|x| x.as_str() == Some(hash))).unwrap_or(false);
+        send(hub, Kind::ChannelReveal, vec![Value::s(&c1), Value::s(pre)]);
+        reveal = json!({"preimage_revealed_on_chain": learned, "hub_claimed_upstream": true});
+    }
+    let deadline = [&c1, &c2].iter().filter_map(|c| http.get(&format!("{node}/v1/channels/{c}"))).filter_map(|j| j["channel"][9].as_str().and_then(|x| x.parse::<u64>().ok())).max().unwrap();
+    wait_chain_time(&http, &node, deadline);
+    send(b, Kind::ChannelSettle, vec![Value::s(&c2)]);
+    send(hub, Kind::ChannelSettle, vec![Value::s(&c1)]);
+    let total = payments * amount;
+    let fin: Vec<u64> = ids.iter().map(|i| http.account(&node, &i.id).unwrap().2).collect();
+    // Fees: A open(1); hub open+close+settle (+reveal); B close+settle (+reveal).
+    let rv = if dispute { 1 } else { 0 };
+    let exp = [liquid0[0] - ledger::FEE - total, liquid0[1] - (3 + rv) * ledger::FEE, liquid0[2] - (2 + rv) * ledger::FEE + total];
+    let ok = fin == exp;
+    let summary = json!({
+        "label": label, "kind": "L2 multi-hop hash-locked payments A->hub->B (CONDITIONAL until settled)",
+        "payments": payments, "routed_off_chain": done, "amount": amount, "wall_s": l2_secs, "payments_per_s": done as f64 / l2_secs,
+        "latency_ms": {"p50": p50, "p95": p95}, "per_payment": "4 joint channel states = 8 ML-DSA-44 signatures + 8 verifications (in-process parties, no network)",
+        "dispute": dispute, "reveal": reveal, "totals_ok": ok, "final_liquid": fin, "expected": exp, "hardware": hw(),
+    });
+    std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();
+    println!("{}", serde_json::to_string(&summary).unwrap());
+    if !ok {
+        eprintln!("totals mismatch: {fin:?} vs {exp:?}");
         std::process::exit(1);
     }
 }
@@ -782,7 +936,7 @@ fn main() {
             let http = Http::new();
             let chain = http.chain(&node);
             let f: Vec<Identity> = funders.iter().map(|d| Identity::load(d).unwrap()).collect();
-            let ids = gen_identities(count, &[Suite::Sha2_256f]);
+            let ids = gen_identities(count, &[Suite::MlDsa44]);
             register_all(&http, &node, &chain, &ids);
             fund_tree(&http, &node, &chain, &f, &ids, amount);
             let mut s = String::new();
@@ -802,5 +956,6 @@ fn main() {
             l1(nodes.split(',').map(|s| s.to_string()).collect(), accounts, rate, duration, out, seed, threads, pids, datas, label, drain)
         }
         Cmd::Channels { node, funders, pairs, updates, deposit, out, dispute, no_settle, label } => channels(node, funders, pairs, updates, deposit, out, dispute, no_settle, label),
+        Cmd::Hops { node, funders, payments, amount, deposit, out, dispute, label } => hops(node, funders, payments, amount, deposit, out, dispute, label),
     }
 }

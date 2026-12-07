@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# make interop: GOLD GATE — two independently written full clients (Rust
-# pqn-node + Go pqn-go) run ONE chain from ONE externally supplied genesis
-# manifest. 2 Rust + 2 Go validators: every quorum (3 of 4) needs both clients.
+# make interop (TVK/2): GOLD GATE — two independently written full clients (Rust
+# pqn-node + Go pqn-go) run ONE TVK/2 chain from ONE externally supplied genesis
+# manifest. 2 Rust + 2 Go validators: every quorum (3 of 4) needs both clients;
+# ML-DSA-87 votes from both; SLH-DSA anchor certificates signed across clients.
 # Checks: same block ids/roots on all nodes; QCs signed by both clients;
 # Go-led rounds accepted by Rust and vice versa; txs submitted to one client
 # finalize on the other; a Go node killed and restarted resyncs from Rust peers;
@@ -9,7 +10,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GO="${PQN_GO:-$ROOT/../pureqoin-go/pqn-go}"
-export DEVNET="$ROOT/devnet-interop" P2P_BASE=32600 HTTP_BASE=33600
+export DEVNET="${PQN_DATA:-$HOME/.pureqoin-data}/devnet-interop" P2P_BASE=32600 HTTP_BASE=33600
 source "$ROOT/scripts/common.sh"
 ensure_built
 [ -x "$GO" ] || { echo "Go client not found at $GO (build pureqoin-go first)"; exit 1; }
@@ -22,10 +23,10 @@ start() {
   local i=$1; local d="$DEVNET/v$i"; mkdir -p "$d/data"
   if [ "$i" -lt 2 ]; then
     nohup "$NODE" --genesis "$DEVNET/genesis.json" --listen "127.0.0.1:$((P2P_BASE + i))" --http "127.0.0.1:$((HTTP_BASE + i))" \
-      --data "$d/data" --key "$d/key" $(peers "$i") >>"$d/node.log" 2>&1 &
+      --data "$d/data" --key "$d/key" --heartbeat-ms 3000 $(peers "$i") >>"$d/node.log" 2>&1 &
   else
     nohup "$GO" node --genesis "$DEVNET/genesis.json" --listen "127.0.0.1:$((P2P_BASE + i))" --http "127.0.0.1:$((HTTP_BASE + i))" \
-      --data "$d/data" --key "$d/key" $(peers "$i") >>"$d/node.log" 2>&1 &
+      --data "$d/data" --key "$d/key" --heartbeat-ms 3000 $(peers "$i") >>"$d/node.log" 2>&1 &
   fi
   echo $! >"$d/pid"; disown $! 2>/dev/null || true
 }
@@ -47,11 +48,13 @@ for port in $(seq $P2P_BASE $((P2P_BASE+3))) $(seq $HTTP_BASE $((HTTP_BASE+3)));
 done
 log "fresh mixed genesis: v0,v1 keys from Rust pqn; v2,v3 keys from Go pqn-go (separate processes, separate keys)"
 safe_rm_devnet; mkdir -p "$DEVNET"
-"$PQN" keygen --out "$DEVNET/v0/key" >/dev/null; "$PQN" keygen --out "$DEVNET/v1/key" >/dev/null
-"$GO" keygen --out "$DEVNET/v2/key" >/dev/null; "$GO" keygen --out "$DEVNET/v3/key" >/dev/null
+"$PQN" keygen --validator --out "$DEVNET/v0/key" >/dev/null; "$PQN" keygen --validator --out "$DEVNET/v1/key" >/dev/null
+"$GO" keygen --validator --out "$DEVNET/v2/key" >/dev/null; "$GO" keygen --validator --out "$DEVNET/v3/key" >/dev/null
 LABEL="test-interop-$(openssl rand -hex 3)"
-"$PQN" genesis --label "$LABEL" --out "$DEVNET/genesis.json" "$DEVNET"/v{0,1,2,3}/key/identity.pub >/dev/null
-"$GO" genesis --label "$LABEL" --out "$DEVNET/genesis.go.json" "$DEVNET"/v{0,1,2,3}/key/identity.pub >/dev/null
+GT=$(python3 -I -c "import time;print(int(time.time()*1000))")
+GARGS=(--label "$LABEL" --time "$GT" --anchor-ms 30000 --dispute-ms 20000 --verify-ms 30000)
+"$PQN" genesis "${GARGS[@]}" --out "$DEVNET/genesis.json" "$DEVNET"/v{0,1,2,3}/key/identity.pub >/dev/null
+"$GO" genesis "${GARGS[@]}" --out "$DEVNET/genesis.go.json" "$DEVNET"/v{0,1,2,3}/key/identity.pub >/dev/null
 if cmp -s "$DEVNET/genesis.json" "$DEVNET/genesis.go.json"; then rec genesis_bytes_identical_rust_vs_go true; else echo "FAIL genesis bytes differ"; exit 1; fi
 rec genesis_sha256 "\"$(shasum -a 256 "$DEVNET/genesis.json" | cut -d' ' -f1)\""
 RUST_IDS="$(idof "$DEVNET/v0/key") $(idof "$DEVNET/v1/key")"; GO_IDS="$(idof "$DEVNET/v2/key") $(idof "$DEVNET/v3/key")"
@@ -90,7 +93,7 @@ g=json.load(urllib.request.urlopen('$(api 2)/v1/status'));r=json.load(urllib.req
 print('true' if g['root']==r['root'] else 'false')")"
 
 log "cross-client transactions: Rust wallet -> Go node API; Go CLI -> Rust node API"
-mkdir -p "$DEVNET/wallets"; "$PQN" keygen --out "$DEVNET/wallets/dave" --suites 1 >/dev/null; DAVE=$(idof "$DEVNET/wallets/dave")
+mkdir -p "$DEVNET/wallets"; "$PQN" keygen --out "$DEVNET/wallets/dave" --suites 3 >/dev/null; DAVE=$(idof "$DEVNET/wallets/dave")
 R=$("$PQN" --node "$(api 2)" --wallet "$DEVNET/wallets/dave" register --wait); echo "$R"
 rec rust_signed_register_via_go_node "$R"
 GOV=$(idof "$DEVNET/v2/key")
@@ -99,6 +102,26 @@ t0=$SECONDS; until [ "$(curl -sf "$(api 1)/v1/account/$DAVE" | jget "['liquid']"
 rec go_signed_payment_via_rust_node_finalized "\"dave liquid 7000000 on rust v1\""
 R=$("$PQN" --node "$(api 3)" --wallet "$DEVNET/v0/key" send --to "$DAVE" --amount 1000000 --wait); echo "$R"
 rec rust_validator_payment_via_go_node "$R"
+
+log "anchors: SLH-DSA anchor certificates signed by validators of BOTH clients"
+t0=$SECONDS; until [ "$(curl -sf "$(api 2)/v1/status" | jget "['anchored_height']")" -ge 1 ] && [ "$(curl -sf "$(api 0)/v1/status" | jget "['anchored_height']")" -ge 1 ]; do
+  [ $((SECONDS-t0)) -gt 150 ] && { echo "FAIL no anchor certified"; exit 1; }; sleep 2; done
+python3 -I - "$HTTP_BASE" "$RUST_IDS" "$GO_IDS" "$EVID/interop-anchors.json" <<'PY'
+import json,sys,urllib.request
+base=int(sys.argv[1]); rust=set(sys.argv[2].split()); go=set(sys.argv[3].split())
+get=lambda i,p: json.load(urllib.request.urlopen(f"http://127.0.0.1:{base+i}{p}",timeout=20))
+tip=get(0,"/v1/status")["height"]; found=[]
+for h in range(1,tip+1):
+    b=get(0,f"/v1/block/{h}")["block"]
+    if b[2]:
+        signers={x[0] for x in b[2][2]}
+        found.append({"block":h,"target":int(b[2][0]),"signers":len(signers),"rust":bool(signers&rust),"go":bool(signers&go)})
+json.dump(found,open(sys.argv[4],"w"),indent=1)
+print(found)
+sys.exit(0 if any(f["rust"] and f["go"] for f in found) else 1)
+PY
+rec anchor_cert_cross_signed true
+rec anchored_height_go_node "$(curl -sf "$(api 3)/v1/status" | jget "['anchored_height']")"
 
 log "kill Go validator v3: 2 Rust + 1 Go must keep finalizing; restart: v3 resyncs"
 stop 3; a=$(H 0); sleep 15; b=$(H 0); rec three_of_four_mixed_new_blocks_15s "$((b-a))"; [ $((b-a)) -ge 2 ] || { echo FAIL; exit 1; }
@@ -116,7 +139,7 @@ rm -rf "$DEVNET/exp-rust" "$DEVNET/exp-go"
 for e in exp-rust exp-go; do
   r=$("$PQN" verify "$DEVNET/$e" | jget "['state_root']" | cut -c1-24)
   p=$(python3 -I "$ROOT/verifier/pqn_verify.py" "$DEVNET/$e" --quiet | jget "['summary']['final_root']" | cut -c1-24)
-  g=$("$GO" verify "$DEVNET/$e" 2>&1 | grep '^OK: replayed' | sed -E 's/.* root ([0-9a-f]+).*/\1/' | cut -c1-16 || true)
+  g=$("$GO" verify "$DEVNET/$e" 2>&1 | grep '^state_root ' | awk '{print $2}' | cut -c1-16 || true)
   echo "$e: rust-verify $r | python $p | go-verify $g"
   [ "${r:0:16}" = "${p:0:16}" ] && [ "${r:0:16}" = "$g" ] || { echo "FAIL: verifiers disagree"; exit 1; }
   rec "verify_${e}" "\"rust=$r python=$p go=${g:-n/a}\""

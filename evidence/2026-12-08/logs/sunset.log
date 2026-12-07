@@ -1,0 +1,47 @@
+
+[1;36m== accounts: erin (ML-DSA-44 + recovery), gina (ML-DSA-44, no recovery), frank (hybrid SLH-DSA-SHAKE-256s AND ML-DSA-65)[0m
+PENDING  e7e017b4a13db1ba91f48590716f3351d4d6232cef93019665a80ccf246519ec92c18fc696442a9b5ef6b116cb724fcf85d8e9c379893d07604c0bcfde223808dc6c39fefd7d7a140dd5a4ad75befc3a7b5d94b5f3bc6d03a0dc7b7b9a9061a3491c8ee4c8a55d275facd6bf61e144a1ac0b6297341a85c52200b9b82157689f (admitted to mempool — not final)
+PENDING  04fcfd7dd018fa95550c8d1eb983346541172bdf53172b77a603d1a1b3f267ad6c2eea66ad27873db949d577d456bec2110d25ab37fdaec0f8adc2366a30bdc9ebcb4040e58bde4725e97c2425132834dca7bad64f8aea3656eb31848ec051fa9fea78d1908e9c05477d8a394f796629dd72add5d7c364099074b101e6106f4c (admitted to mempool — not final)
+PENDING  556846e98f71c286854d29f0304e262eae72ca2bd567985ceab03a243f8d2ac39a49519c304008a2769ca21d0a76abd044cfb209bf4f1ce460b9a401cee7f77c4b6d488377986a861b22a0c6fa19ed8a610781723471317fdcdad66fad9d6f4ec1733f9965f9bcb57f8950cb3391e029235732b001f7c2cbbeed4a4601f2410e (admitted to mempool — not final)
+PENDING  0f61cda24dd50db59867cfdea2fc2fae1195b78d773391c7f4357b81fdabe2ce478cb0bc97ca4b7d61d53d9033f9dd5617abcf4dd07dfa535f2ce2c5d9173d5d9a804e8149cb7521940691ddc8c682784050d802d1c52bea4ccc827bd6b59915ef055cc02c4ef24df577119817d34aa444f79bdee2da8bb336672b4cd0284616 (admitted to mempool — not final)
+PENDING  a597af9d56e0c7856d5dcf271aed0ede3883331317a93e36907fd8442cdb0f09368677dbc0c8aae15ea0de44fcdbdc568d6d3ba4fee6d22e4d6b9b67c6fb8b1fa04b67711d2487240176666080e1a7808df1c4fd07e0b120ae6036ea5e090d14fb40b3bc0f365253747447d44f05085f34d86679d16806b3c94d4f52750b454a (admitted to mempool — not final)
+PENDING  32a744a740e810d07f3af4be3df7c3127541c15265e8fadd96124fff9c150e12d01fbd93f57e56175bbf727b4a85e86ab895998d57da435e72d3ed956cc5cd7f94443df148daa1c5dd8a20977e881811241ca0d2cb280b8c4d18519df402777fec0d4af6638ffce7e09d7737edf0a9b43e237028f383a2bb79e945f7b5ea8319 (admitted to mempool — not final)
+
+[1;36m== sunset of suite 3 with only 2 of 4 anchor-key signatures must be rejected[0m
+rejected as expected (sunset-below-quorum): "reason":"invalid: certificate lacks quorum weight"
+
+[1;36m== sunset of suite 3 (ML-DSA-44) signed by 3 of 4 validators' SLH-DSA anchor keys[0m
+PENDING  260323af3f66d73775b5f63dd57a02583232fd7300561c70c4d0a775e36029138d9b3ca55e36736fbdcb8bf29d071f27a5eea9687eec906fb9b786af1f6822e28b74d8f50812b491a4a581c7b5111c5e853ea78d07527cbc194d80e514afd8ab7f1587659459d876510f0248bc8ce2c19b29b00f908631c192589c22dd5b6be3 (admitted to mempool — not final)
+{"block_id":"cbbf976d1d853ea028b5433fd8684d4738caf0f6bf54148dac4b4b4ab3c46f50ab1341a7ce353ef958afe58374310c7f1e644ee56499577cd89e6ce7738ab234138580bc65a8c373f7157b762ae1efed7b861cd902a4d501b78d6e0be5afec1e518135ad0d7fb69bdd46fdb24928ee8e83497ff7e30f3dc4c269c5336b451854","finality":"final","height":10,"qc_signatures":3,"status":"FINALIZED","txid":"260323af3f66d73775b5f63dd57a02583232fd7300561c70c4d0a775e36029138d9b3ca55e36736fbdcb8bf29d071f27a5eea9687eec906fb9b786af1f6822e28b74d8f50812b491a4a581c7b5111c5e853ea78d07527cbc194d80e514afd8ab7f1587659459d876510f0248bc8ce2c19b29b00f908631c192589c22dd5b6be3"}
+sunset suites: ['3']
+rejected as expected (erin-everyday-key-after-sunset): "reason":"bad witness (policy sunset? use recover)"
+rejected as expected (gina-frozen-no-recovery): "reason":"bad witness (policy sunset? use recover)"
+PENDING  de55fa65b0540a6ce5679e92ea7339bf68ee6f72aacde9042c09421bd89d7e6d3946478d9b4ca9a58c4424081f20f9e201da604c667583731d8e43906299a5dc4d38380e69b86828a1352a86569aab7c5aab1672252a0a4b7cc960fa37cc64e00ff0f4f248fde1e69ccf9f0a10b0009847448761283708f42d0a7fcfbfce4e0a (admitted to mempool — not final)
+frank (hybrid) still spends: the SLH-DSA half carries the security
+rejected as expected (register-sunset-suite): "reason":"bad witness"
+
+[1;36m== erin recovers with her offline SLH-DSA key to a hybrid policy (SLH-DSA-SHAKE-256s AND ML-DSA-65)[0m
+PENDING  6fda27b933779bd778719a38f7f83a38551d34549ea15706f65f3f228f48f7f454f7c9b39825665c2d62ebdabd21433bf77eeaa8893ff33b7f1dac3cca18f3afbab0bb77d12a6536391861f5fd4e6d58c6e0cb00edad60d2051292f09517182c7046e2c65bea2e375ffb7dba96d4e84bddba2110c533746914fb80736e9cacc4 (admitted to mempool — not final)
+{"account":"aa600308cf3b67fbd6899c0a5f05ceaab2d539d03c0b3d4a3378a7a72070e511","policy_version":1,"recovered":true,"suites":"2,4"}
+PENDING  09373125a0af81ce4005fbbe56742931c84af7dabb094cce6d99b67128c852f453af815d942fe3b05427e217fbb187b45fff456cda4faa2054920bbb3efcd6441b0385493333c2fadc85c6e0217c03bb157828028d7f800ac16243947c183d5cce498dbe46013a7f95e947fbc0a37ab5af22c7308cfc87de264db91582abaca6 (admitted to mempool — not final)
+erin spends again
+erin ['SLH-DSA-SHAKE-256s', 'ML-DSA-65'] live 99997000
+gina ['ML-DSA-44'] FROZEN 100000000
+frank ['SLH-DSA-SHAKE-256s', 'ML-DSA-65'] live 99998000
+
+[1;36m== sunset of suite 5 (ML-DSA-87 vote keys): validators fall back to SLH-DSA anchor keys[0m
+PENDING  c2464f71f9333f79716e7332e7bf2ace0b6b09aa89588c9cdbd9293deef802aa4a37e379dca3b4cb4efbd7c41291c19128656d9a82fdd7e3d872bc5cab7312f386f1dc8f97d949e87c19a39b430178e211d7b1de33cb2ef76b455b6a34eb8305b9dd87390ce2cab9aaafb9cfc8aaaead71adeb5482ca3f6829b4b4e07dacf950 (admitted to mempool — not final)
+{"block_id":"782303f3d101fe02dbe0972d78fa58e260a0c82d92af5095141b9e89d144e0035913bf168f0c15a4e27c827cebd95c36d1a600e7d493e1d5cd8450aabb57025abb263ffd0fa67721515d48747c81647c6bf23662d442c5c4176148ccbba4fad871db4c229eb81b74a21f9ffb16a8e7ba06efdab09610fef8a2c18345bf373871","finality":"final","height":14,"qc_signatures":3,"status":"FINALIZED","txid":"c2464f71f9333f79716e7332e7bf2ace0b6b09aa89588c9cdbd9293deef802aa4a37e379dca3b4cb4efbd7c41291c19128656d9a82fdd7e3d872bc5cab7312f386f1dc8f97d949e87c19a39b430178e211d7b1de33cb2ef76b455b6a34eb8305b9dd87390ce2cab9aaafb9cfc8aaaead71adeb5482ca3f6829b4b4e07dacf950"}
+PENDING  24e106cf6cefc587228a329bed3a10d9a8d5f95034259b467188a0281c896d8a03bb912bd58d29e2df8c2e498afbb50912bea2f6d50b09a9fdc8f1c56b440faae3c74166d5f0a70b171fb2f849648457cf66f4c65262ff85f7730d35497ec85870a66c5c387b880554e93657efc3190f127cd280a99273bd18d2a05ee60060dc (admitted to mempool — not final)
+payments still finalize
+block 19 QC signed with suites ['1', '2'] (1,2 = SLH-DSA)
+
+[1;36m== the last hash-based suite can never be sunset[0m
+PENDING  0291bb3304252aebf5aed0f258dfd837d6dd2a6d05cf3fa10a37bff818f1f0b0a89de5d13b27e1ba8d76a304ec7fbb3b24eb72b63d8f04bc4abb8df892c4eac9dd6e7de8093a3514b4c1797dc9207f70c9513d9ba4307c5712801f3ded4109ae9721649b79d7c963250092edebf36ddd4b4891476e45376685c1ba0d7ede86c2 (admitted to mempool — not final)
+rejected as expected (sunset-both-hash-suites): "reason":"invalid: cannot sunset both hash-based suites"
+final: height 20 sunset ['2', '3', '5'] anchored 17
+
+[1;36m== export this chain as a public fixture (vote-suite sunset, SLH-DSA QCs) and verify it[0m
+{"anchor_certificates":2,"anchored_height":17,"chain":"7855d48235d739ffa50124e478cfb7afe5d250e64401238b588f8be7037e057c9bee09d98f3adae7d9c04f6a963c2700588c9418778fcf331b86d0cce4039668155a0bbd6fd0a4582
+
+[1;36m== sunset OK[0m

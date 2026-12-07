@@ -1,0 +1,20 @@
+{
+ "rust": {
+  "ok": true,
+  "tip": 80,
+  "root": "9b9a7457c4b674bb19f844b7d3eef3e68f919cd0fd8da1b0e6a65804e2b86de04434c09205f42c1ea4447d5be187e56d76c3d14a08d9f23779cd993e3245ca4fec8a1fbec2429437cda8eb7ce9e7bd8e2a9b7ae016c598b9e3c98db7befd784509da242c0e02fbab36b71367c5e033f24cd45822eab0fc258d003296ff4678d1",
+  "supply": "13650300000",
+  "anchored_height": 72,
+  "sunset": [],
+  "signatures": 272
+ },
+ "python_independent": {
+  "ok": true,
+  "tip": 80,
+  "root": "9b9a7457c4b674bb19f844b7d3eef3e68f919cd0fd8da1b0e6a65804e2b86de04434c09205f42c1ea4447d5be187e56d76c3d14a08d9f23779cd993e3245ca4fec8a1fbec2429437cda8eb7ce9e7bd8e2a9b7ae016c598b9e3c98db7befd784509da242c0e02fbab36b71367c5e033f24cd45822eab0fc258d003296ff4678d1",
+  "supply": "13650300000",
+  "anchored_height": 72,
+  "signatures": 429
+ },
+ "agree": true
+}
