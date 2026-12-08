@@ -5,10 +5,15 @@
 #
 # * Validator keys are generated ON the servers (validator-key.sh); only
 #   identity.pub files come back. A throwaway benchmark genesis is built here.
-# * The node APIs stay on localhost; this script reaches them through SSH
-#   tunnels (local ports 45600-45603).
-# * The load generator (pqn-bench) runs on this computer and signs every
-#   payment as it is offered, so the 1-core validators do not share CPU with it.
+# * The node APIs stay on localhost. The load generator (pqn-bench, a Linux
+#   build in $PQN_BENCH_BIN) runs on every server, offering rate/4 to its own
+#   local node from its own quarter of the sender accounts, like wallets that use
+#   their nearest node. Its CPU cost is part of each server's load and the
+#   per-server CPU is reported. (A single remote client was tried first: from
+#   the operator's home connection it could not offer even 100 TPS through SSH,
+#   so it measured the client link, not the chain.)
+# * Funding and the sender accounts are created on pqn-v1; their secrets stay
+#   on the servers.
 # * Wide-area latency is emulated in the servers' kernels (netem.sh), on
 #   validator-to-validator traffic only.
 # * At the end the benchmark chain is deleted on every server and netem removed,
@@ -19,12 +24,14 @@ PQN_DATA=${PQN_DATA:-$HOME/.pureqoin-data}
 HOSTS=${HOSTS:-$PQN_DATA/oci-hosts.txt}
 RUN_ID=${RUN_ID:-oci-$(date +%Y%m%d)}
 RTTS=${RTTS:-"0 20 80 150"}
-RATES=${RATES:-"100 500 1000"}
+RATES=${RATES:-"100 200 300 500"}
 DUR=${DUR:-300}
 SENDERS=${SENDERS:-3000}
 B=$REPO/target/release
+PQN_BENCH_BIN=${PQN_BENCH_BIN:-$PQN_DATA/linux-build/release/pqn-bench}
+[ -x "$PQN_BENCH_BIN" ] || { echo "need a Linux build of pqn-bench at $PQN_BENCH_BIN"; exit 1; }
 OUT=$REPO/benchmarks/results/$RUN_ID
-WORK=$PQN_DATA/remote-bench-$RUN_ID          # funder + sender secrets: never in the repo
+WORK=$PQN_DATA/remote-bench-$RUN_ID          # public keys and genesis only
 mkdir -p "$OUT" "$WORK"
 log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*" | tee -a "$OUT/run.log"; }
 S() { ssh -n -o BatchMode=yes -o ServerAliveInterval=30 "ubuntu@$1" "$2"; }
@@ -57,68 +64,88 @@ for i in 0 1 2 3; do
     sudo bash $D/start-node.sh >/dev/null"
 done
 
-log "SSH tunnels to the node APIs"
-pkill -f 'ssh .* -L 4560[0-3]:127.0.0.1:27600' 2>/dev/null || true
-for i in 0 1 2 3; do ssh -f -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L "4560$i:127.0.0.1:27600" "ubuntu@${IPS[$i]}"; done
-trap "pkill -f 'ssh .* -L 4560[0-3]:127.0.0.1:27600' 2>/dev/null || true" EXIT
-A=http://127.0.0.1:45600
-NODES=$(printf 'http://127.0.0.1:4560%s,' 0 1 2 3); NODES=${NODES%,}
-until curl -sf "$A/v1/status" >/dev/null; do sleep 2; done
-"$B/pqn" --node "$A" wait-height 3 --timeout-s 300 >/dev/null
+# pqn-bench runs inside the node image (same OpenSSL), from /home/ubuntu/bench.
+BR="sudo docker run --rm --network host -v /home/ubuntu/bench:/b -v /srv/pureqoin:/data"
+PB="$BR --entrypoint /b/pqn-bench pureqoin:testnet"
+PQ="$BR --entrypoint pqn pureqoin:testnet --node http://127.0.0.1:27600"
+for i in 0 1 2 3; do
+  S "${IPS[$i]}" "sudo rm -rf /home/ubuntu/bench; mkdir -p /home/ubuntu/bench/out; chmod -R 777 /home/ubuntu/bench"
+  scp -q -o BatchMode=yes "$PQN_BENCH_BIN" "ubuntu@${IPS[$i]}:/home/ubuntu/bench/pqn-bench"
+done
+V1=${IPS[0]}
+S "$V1" "until curl -sf http://127.0.0.1:27600/v1/status >/dev/null; do sleep 2; done; $PQ wait-height 3 --timeout-s 300 >/dev/null"
 
-log "funding: validators -> funder wallet -> $SENDERS sender accounts"
-rm -rf "$WORK/funder"; "$B/pqn" keygen --out "$WORK/funder" >/dev/null
-"$B/pqn" --node "$A" --wallet "$WORK/funder" register --wait >/dev/null
-FID=$(python3 -c "import json;print(json.load(open('$WORK/funder/identity.pub'))[0])")
+log "funding on pqn-v1: validators -> funder wallet -> $SENDERS sender accounts (secrets stay on the servers)"
+S "$V1" "$PQ keygen --out /b/funder >/dev/null && $PQ --wallet /b/funder register --wait >/dev/null"
+FID=$(S "$V1" "cat /home/ubuntu/bench/funder/identity.pub" | python3 -c "import json,sys;print(json.load(sys.stdin)[0])")
 need=$((25 * 100000000))
 for i in 0 1 2 3; do
   vid=$(python3 -c "import json;print(json.load(open('$WORK/v$i.pub'))[0])")
-  until [ "$(curl -sf "$A/v1/account/$vid" | python3 -c "import json,sys;print(int(json.load(sys.stdin)['liquid'])>$need)")" = True ]; do sleep 5; done
-  S "${IPS[$i]}" "sudo docker run --rm --network host -v /srv/pureqoin:/data --entrypoint pqn pureqoin:testnet --node http://127.0.0.1:27600 --wallet /data/key send --to $FID --amount 25PQN --wait" >/dev/null
+  S "${IPS[$i]}" "until curl -sf http://127.0.0.1:27600/v1/account/$vid | python3 -c 'import json,sys; sys.exit(0 if int(json.load(sys.stdin)[\"liquid\"]) > $need else 1)'; do sleep 5; done
+    $PQ --wallet /data/key send --to $FID --amount 25PQN --wait >/dev/null"
 done
-"$B/pqn-bench" accounts --node "$A" --funder "$WORK/funder" --count "$SENDERS" --amount 2000000 --out "$WORK/accounts.secret" >>"$OUT/run.log" 2>&1
+S "$V1" "$PB accounts --node http://127.0.0.1:27600 --funder /b/funder --count $SENDERS --amount 2000000 --out /b/accounts.secret" >>"$OUT/run.log" 2>&1
+Q=$((SENDERS / 4))
+for i in 0 1 2 3; do
+  S "$V1" "sudo sed -n '$((i * Q + 1)),$(((i + 1) * Q))p' /home/ubuntu/bench/accounts.secret" \
+    | ssh -o BatchMode=yes "ubuntu@${IPS[$i]}" "cat > /home/ubuntu/bench/acc.secret; chmod 644 /home/ubuntu/bench/acc.secret"
+done
+S "$V1" "sudo rm -f /home/ubuntu/bench/accounts.secret"
+
+# Every run starts from a copy of this funded chain, so an overloaded run
+# cannot leave a backlog (or a crashed node) for the next one.
+log "saving the funded setup chain on every server"
+for ip in "${IPS[@]}"; do S "$ip" "sudo docker stop -t 10 pqn-node >/dev/null" & done; wait
+for ip in "${IPS[@]}"; do S "$ip" "sudo rm -rf /srv/pureqoin/chain-setup && sudo cp -a /srv/pureqoin/chain /srv/pureqoin/chain-setup" & done; wait
+fresh_chain() {
+  for ip in "${IPS[@]}"; do
+    S "$ip" "sudo docker rm -f pqn-node >/dev/null 2>&1; sudo rm -rf /srv/pureqoin/chain && sudo cp -a /srv/pureqoin/chain-setup /srv/pureqoin/chain && sudo bash $D/start-node.sh >/dev/null" &
+  done
+  wait
+  # Ready when every node has 3 peers and has committed past the setup height.
+  local h0; h0=$(S "$V1" "curl -s --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:27600/v1/status" | python3 -c "import json,sys;print(json.load(sys.stdin)['height'])")
+  for ip in "${IPS[@]}"; do
+    S "$ip" "for k in \$(seq 120); do curl -s http://127.0.0.1:27600/v1/status | python3 -c 'import json,sys; s=json.load(sys.stdin); sys.exit(0 if s[\"peer_count\"]>=3 and s[\"height\"]>=$h0+2 else 1)' 2>/dev/null && exit 0; sleep 2; done; exit 1" \
+      || log "warning: $ip not ready after 240 s"
+  done
+}
 
 cpu_snap() { for ip in "${IPS[@]}"; do S "$ip" "head -1 /proc/stat"; done; }
-cat >"$OUT/config.json" <<EOF
+cat >"$OUT/config.json" <<CFG
 {"run_id":"$RUN_ID","protocol":"TVK/2","validators":4,"servers":"Oracle Cloud Always Free VM.Standard.A1.Flex, 1 OCPU (Ampere Altra), 6 GB, Ubuntu 24.04, Docker image (Debian 13, OpenSSL 3.5), one validator per server, region ap-melbourne-1",
- "client":"pqn-bench on the operator's computer, reaching the four node APIs through SSH tunnels; offers are signed on the client",
+ "client":"pqn-bench on every server, offering rate/4 to its local node from its own quarter of the senders (signing included); latency = local node commit time - scheduled offer time on the same machine",
  "wan_emulation":"kernel tc netem on each server: delay rtt/2 on egress of TCP port 26600 traffic only (validator links); base latency between the servers is the real intra-region network",
  "rtts_ms":"$RTTS","rates_tps":"$RATES","duration_s":$DUR,"senders":$SENDERS,"heartbeat_ms":1000,"mode":"bootstrap (genesis validators, equal weights)"}
-EOF
+CFG
 
 for RTT in $RTTS; do
   for ip in "${IPS[@]}"; do S "$ip" "sudo bash $D/netem.sh $RTT" >>"$OUT/run.log"; done
   for R in $RATES; do
     O="$OUT/v4-rtt$RTT/rate$R"; [ -f "$O/summary.json" ] && continue
-    mkdir -p "$O"; log "-- rtt $RTT ms, $R TPS for $DUR s"
+    mkdir -p "$O"; log "-- rtt $RTT ms, $R TPS ($((R / 4)) per server) for $DUR s"
+    fresh_chain
+    r0=$(for ip in "${IPS[@]}"; do S "$ip" "sudo docker inspect -f '{{.RestartCount}}' pqn-node"; done | tr '\n' ' ')
+    for i in 0 1 2 3; do
+      S "${IPS[$i]}" "nohup timeout $((DUR + 75)) sh -c 'while :; do printf \"%s \" \$(date +%s); curl -s -m 4 http://127.0.0.1:27600/v1/status | tr -d \"\\n\"; echo; sleep 5; done' >/home/ubuntu/bench/out/load-c$i.txt 2>/dev/null &"
+    done
     c0=$(cpu_snap)
-    "$B/pqn-bench" l1 --nodes "$NODES" --accounts "$WORK/accounts.secret" --rate "$R" --duration "$DUR" --out "$O" \
-      --seed "$((RTT * 10 + R))" --label "oci v4 rtt$RTT rate $R" --drain 60 >"$O.stdout" 2>>"$OUT/run.log" || log "run failed (kept)"
+    for i in 0 1 2 3; do
+      S "${IPS[$i]}" "$PB l1 --nodes http://127.0.0.1:27600 --accounts /b/acc.secret --rate $((R / 4)) --duration $DUR --out /b/out/c$i --seed $((RTT * 10 + R + i)) --label oci-v4-rtt$RTT-rate$R-client$i --threads 4 --drain 60" >"$O/client$i.stdout" 2>>"$OUT/run.log" &
+    done
+    wait
     c1=$(cpu_snap)
+    r1=$(for ip in "${IPS[@]}"; do S "$ip" "sudo docker inspect -f '{{.RestartCount}}' pqn-node"; done | tr '\n' ' ')
+    python3 -c "import sys;a,b=sys.argv[1].split(),sys.argv[2].split();print(' '.join(str(int(y)-int(x)) for x,y in zip(a,b)))" "$r0" "$r1" >"$O/restarts.txt"
     disk=$(for ip in "${IPS[@]}"; do S "$ip" "sudo du -sk /srv/pureqoin/chain | cut -f1"; done | tr '\n' ' ')
-    python3 - "$O" "$c0" "$c1" "$disk" <<'PY'
-import json, sys
-o, c0, c1, disk = sys.argv[1:]
-def busy(a, b):
-    x = [int(v) for v in a.split()[1:]]; y = [int(v) for v in b.split()[1:]]
-    d = [j - i for i, j in zip(x, y)]; tot = sum(d); idle = d[3] + d[4]
-    return round(100 * (tot - idle) / tot, 1) if tot else None
-cpu = [busy(a, b) for a, b in zip(c0.splitlines(), c1.splitlines())]
-p = o + "/summary.json"
-try:
-    s = json.load(open(p))
-except FileNotFoundError:
-    sys.exit(0)
-s["client_hardware"] = s.pop("hardware", None)   # pqn-bench describes the machine it runs on
-s["hardware"] = {"servers": 4, "per_server": "Oracle VM.Standard.A1.Flex 1 OCPU / 6 GB, Ubuntu 24.04 aarch64",
-                 "note": "four separate virtual machines, one validator each, same region; client separate",
-                 "server_cpu_busy_pct_during_run": cpu, "server_chain_kb_after_run": [int(x) for x in disk.split()]}
-json.dump(s, open(p, "w"), indent=1)
-print("   finalized TPS %.2f  p50 %s  p95 %s ms  server CPU %s %%" % (s["tps"]["finalized_in_window"], s["latency_ms_offer_to_final"]["p50"], s["latency_ms_offer_to_final"]["p95"], cpu))
-PY
-  done | tee -a "$OUT/run.log"
+    for i in 0 1 2 3; do
+      mkdir -p "$O/client$i"; scp -q -r -o BatchMode=yes "ubuntu@${IPS[$i]}:/home/ubuntu/bench/out/c$i/*" "$O/client$i/" || true
+      scp -q -o BatchMode=yes "ubuntu@${IPS[$i]}:/home/ubuntu/bench/out/load-c$i.txt" "$O/" || true
+      S "${IPS[$i]}" "sudo pkill -f 'timeout [0-9]* sh -c' || true; sudo rm -rf /home/ubuntu/bench/out/c$i /home/ubuntu/bench/out/load-c$i.txt"
+    done
+    python3 "$HERE/merge_clients.py" "$O" "$c0" "$c1" "$disk" "$R" "$DUR" | tee -a "$OUT/run.log"
+  done
 done
 
 log "cleanup: netem off, benchmark chain deleted on all servers"
-for ip in "${IPS[@]}"; do S "$ip" "sudo bash $D/netem.sh 0 >/dev/null; sudo docker rm -f pqn-node >/dev/null; sudo rm -rf /srv/pureqoin/chain /srv/pureqoin/genesis.json /srv/pureqoin/testnet.env"; done
+for ip in "${IPS[@]}"; do S "$ip" "sudo bash $D/netem.sh 0 >/dev/null; sudo docker rm -f pqn-node >/dev/null; sudo rm -rf /srv/pureqoin/chain /srv/pureqoin/chain-setup /srv/pureqoin/genesis.json /srv/pureqoin/testnet.env /home/ubuntu/bench"; done
 log "done: $OUT"
