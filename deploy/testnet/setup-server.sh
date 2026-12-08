@@ -6,6 +6,14 @@
 need_root
 REF=${1:-main}
 
+# A fresh VM runs cloud-init and unattended upgrades at first boot; wait so
+# apt is not locked.
+command -v cloud-init >/dev/null && cloud-init status --wait >/dev/null 2>&1 || true
+export DEBIAN_FRONTEND=noninteractive
+APT_WAIT=(-o DPkg::Lock::Timeout=900)
+apt-get "${APT_WAIT[@]}" -qq update >/dev/null
+apt-get "${APT_WAIT[@]}" -qq install -y git curl >/dev/null
+
 say "Docker"
 if ! command -v docker >/dev/null; then
   curl -fsSL https://get.docker.com | sh
