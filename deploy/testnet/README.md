@@ -35,6 +35,13 @@ whoever chooses to be a worker, not on validators.
 
 ## 1. Create the 4 servers
 
+**Faster:** with the `oci` CLI configured (`brew install oci-cli && oci setup config`, then
+upload the API public key under My profile → API keys), run
+`bash deploy/testnet/oci-provision.sh` on your computer. It creates the network, opens TCP
+26600 and keeps retrying the four free ARM servers every 2 minutes while the region reports
+"Out of host capacity" (common, especially in single-AD regions). Or by hand:
+
+
 For each of `pqn-v1` … `pqn-v4` (Compute → Instances → Create):
 
 * Image: **Ubuntu 24.04** (or newer), Shape: **VM.Standard.A1.Flex, 1 OCPU, 6 GB**
