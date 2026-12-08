@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, OwnedSemaphorePermit, Semaphore};
 use tvk::codec::{self, Value};
 
 pub const MAX_FRAME: usize = 67_108_864;
@@ -28,6 +28,22 @@ pub const HELLO_MAX: usize = 4096;
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 pub const BAN_TIME: Duration = Duration::from_secs(600);
 const OUT_QUEUE: usize = 512;
+/// Bytes that may wait in one peer's outbound queue. A frame that would go past
+/// it is dropped for that peer (gossip, votes and proposals are re-sent while a
+/// height stalls). Counting frames alone let a peer that stopped reading pin
+/// 512 full blocks (~11 MB each): about 5.6 GB, more than a small server has.
+pub const OUT_QUEUE_BYTES: usize = 48 << 20;
+/// Bytes of received frames that may wait for the node's event loop, across
+/// all connections. When it is used up, readers stop reading (TCP backpressure)
+/// until the node catches up.
+pub const IN_FLIGHT_KIB: usize = 96 << 10;
+
+/// A peer's outbound queue and the bytes now waiting in it.
+#[derive(Clone)]
+struct PeerTx {
+    tx: mpsc::Sender<Out>,
+    queued: Arc<AtomicUsize>,
+}
 
 pub type PeerId = u64;
 
@@ -39,7 +55,8 @@ type Out = (tokio::time::Instant, Arc<Vec<u8>>);
 #[derive(Debug)]
 pub enum NetEvent {
     Connected(PeerId, String),
-    Frame(PeerId, String, Value),
+    /// The permit holds the frame's share of IN_FLIGHT_KIB until the event is handled.
+    Frame(PeerId, String, Value, OwnedSemaphorePermit),
     Disconnected(PeerId),
 }
 
@@ -47,11 +64,15 @@ pub enum NetEvent {
 pub struct Net {
     pub chain: String,
     pub node_id: String,
-    peers: Arc<Mutex<HashMap<PeerId, mpsc::Sender<Out>>>>,
+    peers: Arc<Mutex<HashMap<PeerId, PeerTx>>>,
     next: Arc<AtomicU64>,
     pub conns: Arc<AtomicUsize>,
     pub bytes_in: Arc<AtomicU64>,
     pub bytes_out: Arc<AtomicU64>,
+    /// Frames dropped because a peer's queue was full.
+    pub out_dropped: Arc<AtomicU64>,
+    /// Received bytes (KiB permits) not yet handled by the node.
+    pub in_flight: Arc<Semaphore>,
     events: mpsc::Sender<NetEvent>,
     /// Application-layer WAN emulation (benchmarks only; labeled as such):
     /// one-way delay per frame and TCP-retransmission stalls for "lost" frames.
@@ -97,6 +118,8 @@ impl Net {
             conns: Arc::new(AtomicUsize::new(0)),
             bytes_in: Arc::new(AtomicU64::new(0)),
             bytes_out: Arc::new(AtomicU64::new(0)),
+            out_dropped: Arc::new(AtomicU64::new(0)),
+            in_flight: Arc::new(Semaphore::new(IN_FLIGHT_KIB)),
             events,
             emu_one_way: Duration::ZERO,
             emu_loss: 0.0,
@@ -125,6 +148,11 @@ impl Net {
         self.bans.lock().unwrap().insert(ip, Instant::now() + BAN_TIME);
     }
 
+    /// Bytes waiting in the outbound queues of connected peers.
+    pub fn out_queued(&self) -> usize {
+        self.peers.lock().unwrap().values().map(|p| p.queued.load(Ordering::Relaxed)).sum()
+    }
+
     pub fn peer_count(&self) -> usize {
         self.peers.lock().unwrap().len()
     }
@@ -135,20 +163,36 @@ impl Net {
     }
 
     fn send_raw(&self, peer: PeerId, f: Arc<Vec<u8>>) {
-        let tx = self.peers.lock().unwrap().get(&peer).cloned();
-        if let Some(tx) = tx {
-            // Backpressure: drop for a slow peer rather than block consensus.
-            let _ = tx.try_send((tokio::time::Instant::now(), f));
+        let p = self.peers.lock().unwrap().get(&peer).cloned();
+        if let Some(p) = p {
+            self.enqueue(&p, tokio::time::Instant::now(), f);
+        }
+    }
+
+    /// Backpressure: drop for a slow peer rather than block consensus, and
+    /// never hold more than OUT_QUEUE_BYTES for one peer (one frame always fits
+    /// an empty queue).
+    fn enqueue(&self, p: &PeerTx, now: tokio::time::Instant, f: Arc<Vec<u8>>) {
+        let n = f.len();
+        let q = p.queued.load(Ordering::Relaxed);
+        if q > 0 && q + n > OUT_QUEUE_BYTES {
+            self.out_dropped.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        if p.tx.try_send((now, f)).is_ok() {
+            p.queued.fetch_add(n, Ordering::Relaxed);
+        } else {
+            self.out_dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
 
     pub fn broadcast(&self, kind: &str, payload: Value, except: Option<PeerId>) {
         let f = encode_frame(&self.chain, kind, payload);
-        let peers: Vec<(PeerId, mpsc::Sender<Out>)> = self.peers.lock().unwrap().iter().map(|(k, v)| (*k, v.clone())).collect();
+        let peers: Vec<(PeerId, PeerTx)> = self.peers.lock().unwrap().iter().map(|(k, v)| (*k, v.clone())).collect();
         let now = tokio::time::Instant::now();
-        for (id, tx) in peers {
+        for (id, p) in peers {
             if Some(id) != except {
-                let _ = tx.try_send((now, f.clone()));
+                self.enqueue(&p, now, f.clone());
             }
         }
     }
@@ -212,6 +256,8 @@ impl Net {
         let (mut rd, mut wr) = s.into_split();
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         let (tx, mut rx) = mpsc::channel::<Out>(OUT_QUEUE);
+        let ptx = PeerTx { tx, queued: Arc::new(AtomicUsize::new(0)) };
+        let held = ptx.queued.clone();
         let (one_way, loss) = (self.emu_one_way, self.emu_loss);
         // hello first.
         let hello = encode_frame(&self.chain, "hello", Value::l(vec![Value::s("1"), Value::s(&self.node_id), Value::s(tvk::crypto::random_id())]));
@@ -235,7 +281,9 @@ impl Net {
                     tokio::time::sleep_until(rel).await;
                     last_release = rel;
                 }
-                if tokio::time::timeout(Duration::from_secs(30), wr.write_all(&f)).await.map(|r| r.is_err()).unwrap_or(true) {
+                let failed = tokio::time::timeout(Duration::from_secs(30), wr.write_all(&f)).await.map(|r| r.is_err()).unwrap_or(true);
+                held.fetch_sub(f.len(), Ordering::Relaxed);
+                if failed {
                     break;
                 }
                 bytes_out.fetch_add(f.len() as u64, Ordering::Relaxed);
@@ -275,7 +323,7 @@ impl Net {
                     break; // connected to ourselves
                 }
                 got_hello = true;
-                self.peers.lock().unwrap().insert(id, tx.clone());
+                self.peers.lock().unwrap().insert(id, ptx.clone());
                 let _ = self.events.send(NetEvent::Connected(id, addr.clone())).await;
                 continue;
             }
@@ -283,10 +331,12 @@ impl Net {
                 break;
             }
             if kind == "tx" && !bucket.take() {
-                let _ = tx.try_send((tokio::time::Instant::now(), encode_frame(&self.chain, "error", Value::l(vec![Value::s("rate_limited")]))));
+                self.enqueue(&ptx, tokio::time::Instant::now(), encode_frame(&self.chain, "error", Value::l(vec![Value::s("rate_limited")])));
                 continue;
             }
-            if self.events.send(NetEvent::Frame(id, kind, payload)).await.is_err() {
+            let kib = (frame.2.div_ceil(1024) as u32).min(IN_FLIGHT_KIB as u32);
+            let Ok(permit) = self.in_flight.clone().acquire_many_owned(kib).await else { break };
+            if self.events.send(NetEvent::Frame(id, kind, payload, permit)).await.is_err() {
                 break;
             }
         }

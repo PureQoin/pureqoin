@@ -50,6 +50,27 @@ pub struct Shared {
     pub last_commit_ms: u64,
     pub bytes_in: u64,
     pub bytes_out: u64,
+    /// Resource counters (refreshed every tick) for operators and benchmarks.
+    pub load: Load,
+}
+
+#[derive(Default, Clone, Debug)]
+pub struct Load {
+    pub rss_kb: u64,
+    pub events_queued: usize,
+    pub out_queued_bytes: usize,
+    pub out_dropped: u64,
+    pub in_flight_kib: usize,
+    pub future_msgs: usize,
+    pub round_blocks: usize,
+}
+
+/// Resident memory of this process (Linux; 0 elsewhere).
+fn rss_kb() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
+        .unwrap_or(0)
 }
 
 pub struct Config {
@@ -117,6 +138,8 @@ pub fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64
 }
 
+const PENDING_EVERY: Duration = Duration::from_millis(250);
+
 pub fn log(m: &str) {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
     eprintln!("[{}.{:03}] {m}", t.as_secs(), t.subsec_millis());
@@ -129,6 +152,7 @@ pub struct Node {
     st_arc: Arc<State>,
     root: String,
     pending_len: usize,
+    pending_at: Instant,
     params: ChainParams,
     /// Anchor signatures collected per target: (height, id) -> validator -> witness.
     anchor_pool: HashMap<(u64, String), std::collections::BTreeMap<String, Value>>,
@@ -292,6 +316,7 @@ impl Node {
             st_arc,
             root,
             pending_len: usize::MAX,
+            pending_at: Instant::now(),
             params: g.params.clone(),
             anchor_pool: HashMap::new(),
             anchor_signed: HashSet::new(),
@@ -385,8 +410,13 @@ impl Node {
         }
         s.peers = self.net.peer_count();
         s.mempool = self.mempool.len();
-        if self.pending_len != self.mempool.len() {
+        // The API's pending-txid set is a full copy of the mempool's keys. It was
+        // rebuilt after every event (every admitted or gossiped tx): O(mempool)
+        // per tx, which saturated a small server near 500 TPS. Now at most
+        // every PENDING_EVERY (a tick publishes too, so it never goes stale).
+        if self.pending_len != self.mempool.len() && self.pending_at.elapsed() >= PENDING_EVERY {
             self.pending_len = self.mempool.len();
+            self.pending_at = Instant::now();
             s.pending = Arc::new(self.mempool.txs.keys().cloned().collect());
         }
         s.round = self.engine.round;
@@ -587,7 +617,7 @@ impl Node {
                 self.peer_tips.remove(&p);
                 self.sync_req.remove(&p);
             }
-            Ev::Net(NetEvent::Frame(p, kind, payload)) => self.on_frame(p, &kind, payload),
+            Ev::Net(NetEvent::Frame(p, kind, payload, _permit)) => self.on_frame(p, &kind, payload),
             Ev::StartHeight(h) => {
                 if h == self.h() && !self.started {
                     self.started = true;
@@ -651,6 +681,18 @@ impl Node {
     }
 
     fn tick(&mut self) {
+        {
+            let load = Load {
+                rss_kb: rss_kb(),
+                events_queued: self.tx.max_capacity() - self.tx.capacity(),
+                out_queued_bytes: self.net.out_queued(),
+                out_dropped: self.net.out_dropped.load(std::sync::atomic::Ordering::Relaxed),
+                in_flight_kib: crate::p2p::IN_FLIGHT_KIB - self.net.in_flight.available_permits(),
+                future_msgs: self.future.len(),
+                round_blocks: self.blocks.len(),
+            };
+            self.shared.write().unwrap().load = load;
+        }
         // Ask peers for their tip; rebroadcast our current votes if stalled.
         self.net.broadcast("get_tip", Value::empty(), None);
         if self.last_progress.elapsed() > Duration::from_secs(3) && self.started {
