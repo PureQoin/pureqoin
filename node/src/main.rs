@@ -79,7 +79,7 @@ async fn main() {
     }
     let store = store::Store::open(&a.data).expect("open store");
     let shared = Arc::new(RwLock::new(node::Shared::default()));
-    let cfg = node::Config { data: a.data.clone(), min_block_ms: a.min_block_ms, heartbeat_ms: a.heartbeat_ms, relay: !a.no_relay };
+    let cfg = node::Config { data: a.data.clone(), key_dir: a.key.clone(), min_block_ms: a.min_block_ms, heartbeat_ms: a.heartbeat_ms, relay: !a.no_relay };
     let mut n = node::Node::new(&g, me, net.clone(), store, cfg, shared.clone(), tx.clone());
 
     tokio::spawn(net.clone().listen(a.listen.clone()));

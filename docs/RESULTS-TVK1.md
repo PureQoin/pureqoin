@@ -111,6 +111,8 @@ history audited).
 
 * L1 100 TPS / p95 < 5 s at ≥ 50 TPS: **fails** (see bottleneck analysis).
 * WAN emulation is application-layer, not kernel-level (Docker daemon unavailable).
+* **Erratum B-1 (2026-12-08):** that emulator serialized frames on each link (one `rtt/2` delay per
+  frame), so every WAN row above (rtt > 0) understates throughput. See DECISIONS.md, B-1.
 * Energy unmeasured. Single physical host.
 * Weak-subjectivity checkpoints / snapshot import not implemented (full replay used).
 * Go client lacks evidence-tx submission and full wallet.

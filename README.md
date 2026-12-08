@@ -72,6 +72,13 @@ tx {build-pay,sign,submit,status}   backup restore export verify invoice sign-he
 `model-id`, `tokenize`, `generate`, `bench-infer`, `sat-gen`), `pqn-bench` (benchmarks:
 `accounts`, `l1`, `channels`, `hops`).
 
+## Public testnet
+
+Test PQN only (no value; resettable). Joining (wallet, faucet, full node, validator):
+[`docs/TESTNET.md`](docs/TESTNET.md). Running it at zero hosting cost (Oracle Always Free
+ARM VMs + Cloudflare Tunnel, Docker image on Debian 13 / OpenSSL 3.5):
+[`deploy/testnet/README.md`](deploy/testnet/README.md). `pqn faucet` is the rate-limited faucet.
+
 ## What is where
 
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (layout and data flow),

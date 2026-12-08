@@ -1,0 +1,13 @@
+target
+.git
+devnet*
+evidence
+benchmarks/results
+benchmarks/out
+benchmarks/*.log
+fixtures
+verifier
+**/secret.key
+**/*.secret
+*-keys
+wallet-*

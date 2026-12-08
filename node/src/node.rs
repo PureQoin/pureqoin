@@ -54,6 +54,9 @@ pub struct Shared {
 
 pub struct Config {
     pub data: PathBuf,
+    /// Validator key directory, re-read when the chain lists this node as a
+    /// validator whose keys are not loaded (e.g. after `pqn validator-keys`).
+    pub key_dir: Option<PathBuf>,
     /// Minimum gap between a local commit and the next round 0 (ms).
     pub min_block_ms: u64,
     /// Heartbeat: start the next height after this long even with no transactions (ms).
@@ -131,6 +134,8 @@ pub struct Node {
     anchor_pool: HashMap<(u64, String), std::collections::BTreeMap<String, Value>>,
     anchor_signed: HashSet<(u64, String)>,
     me: Option<Arc<Identity>>,
+    /// Height at which a key mismatch was last reported (log once per height).
+    key_warned: Option<u64>,
     net: Net,
     store: Store,
     cfg: Config,
@@ -291,6 +296,7 @@ impl Node {
             anchor_pool: HashMap::new(),
             anchor_signed: HashSet::new(),
             me: me.map(Arc::new),
+            key_warned: None,
             net,
             store,
             cfg,
@@ -398,6 +404,7 @@ impl Node {
     }
 
     pub fn boot(&mut self) {
+        self.ensure_keys();
         if !self.started {
             self.schedule(Duration::from_millis(self.cfg.min_block_ms), Ev::PaceCheck(self.h()));
         }
@@ -425,19 +432,65 @@ impl Node {
         }
     }
 
+    /// The keys this node must sign with as a validator (T6): the vote keys while
+    /// the vote policy is live, else the anchor keys. None if this node is not in
+    /// the set or its loaded keys do not match the keys declared on chain.
+    /// Returns the identity and whether to use its anchor keys.
+    fn signing_keys(&self) -> Option<(Arc<Identity>, bool)> {
+        let me = self.me.clone()?;
+        let v = self.st.validator(&me.id)?;
+        let anchor = !v.vote.live(&self.st.sunset);
+        let (have, want) = if anchor { (me.anchor.as_ref(), &v.anchor) } else { (me.vote.as_ref(), &v.vote) };
+        have.is_some_and(|k| k.policy() == *want).then_some((me, anchor))
+    }
+
+    /// If the chain lists this node as a validator but the matching keys are not
+    /// loaded (they were declared with `pqn validator-keys` after the node
+    /// started), re-read the key file. Never panics: without matching keys the
+    /// node stays a non-signing full node and says so once per change.
+    fn ensure_keys(&mut self) {
+        let Some(me) = self.me.clone() else { return };
+        let Some(v) = self.st.validator(&me.id).cloned() else { return };
+        let ok = |m: &Identity| m.vote.as_ref().is_some_and(|k| k.policy() == v.vote) && m.anchor.as_ref().is_some_and(|k| k.policy() == v.anchor);
+        if ok(&me) {
+            return;
+        }
+        if let Some(dir) = &self.cfg.key_dir {
+            match Identity::load(dir) {
+                Ok(m) if m.id == me.id && ok(&m) => {
+                    log("validator keys reloaded from the key file (they match the keys declared on chain)");
+                    self.me = Some(Arc::new(m));
+                    return;
+                }
+                Ok(_) => {}
+                Err(e) => log(&format!("cannot re-read the key file: {e}")),
+            }
+        }
+        if self.key_warned != Some(self.h()) {
+            self.key_warned = Some(self.h());
+            log("WARNING: this node is in the validator set but its key file does not hold the vote/anchor keys declared on chain; it will not sign");
+        }
+    }
+
     /// Validators sign the pending anchor target with their hash-based anchor keys.
     fn sign_anchor_if_due(&mut self) {
         let Some(me) = self.me.clone() else { return };
-        let Some(anchor_keys) = me.anchor.as_ref() else { return };
-        let _ = anchor_keys;
+        let Some(v) = self.st.validator(&me.id) else { return };
+        if !me.anchor.as_ref().is_some_and(|k| k.policy() == v.anchor) {
+            return;
+        }
         let Some((th, tid)) = self.st.anchor.pending.clone() else { return };
-        if self.st.validator(&me.id).is_none() || !self.anchor_signed.insert((th, tid.clone())) {
+        if !self.anchor_signed.insert((th, tid.clone())) {
             return;
         }
         let bytes = codec::d("anchor", &self.chain, &ledger::AnchorCert::signed_obj(th, &tid));
         let tx = self.tx.clone();
         tokio::task::spawn_blocking(move || {
-            let w = me.anchor.as_ref().unwrap().sign_bytes(&bytes).expect("anchor sign").to_value();
+            let Some(Ok(w)) = me.anchor.as_ref().map(|k| k.sign_bytes(&bytes)) else {
+                log("anchor signing failed");
+                return;
+            };
+            let w = w.to_value();
             let wire = Value::l(vec![Value::u(th), Value::s(&tid), Value::s(&me.id), w]);
             let _ = tx.blocking_send(Ev::SignedAnchor { height: th, id: tid, wire });
         });
@@ -473,12 +526,6 @@ impl Node {
             return None;
         }
         Some(ledger::AnchorCert { height: th, id: tid, sigs: sigs.iter().map(|(k, v)| (k.clone(), v.clone())).collect() })
-    }
-
-    /// Signing keys for proposals/votes (T6): vote keys while live, else anchor keys.
-    fn use_anchor_keys(&self) -> bool {
-        let Some(me) = &self.me else { return false };
-        self.st.validator(&me.id).is_some_and(|v| !v.vote.live(&self.st.sunset))
     }
 
     fn drive(&mut self, f: impl FnOnce(&mut Engine, &mut dyn tvk::consensus::Oracle)) {
@@ -1002,12 +1049,18 @@ impl Node {
     }
 
     fn spawn_vote_sign(&self, h: u64, r: u64, precommit: bool, bytes: Vec<u8>) {
-        let me = self.me.clone().unwrap();
         let tx = self.tx.clone();
-        let anchor = self.use_anchor_keys();
+        let Some((me, anchor)) = self.signing_keys() else {
+            log(&format!("not signing vote h={h} r={r}: validator keys not loaded"));
+            return;
+        };
         tokio::task::spawn_blocking(move || {
-            let keys = if anchor { me.anchor.as_ref() } else { me.vote.as_ref() }.expect("validator signing keys missing");
-            let w = keys.sign_bytes(&bytes).expect("sign").to_value();
+            let keys = if anchor { me.anchor.as_ref() } else { me.vote.as_ref() };
+            let Some(Ok(w)) = keys.map(|k| k.sign_bytes(&bytes)) else {
+                log("vote signing failed");
+                return;
+            };
+            let w = w.to_value();
             // Reconstruct V from the signed bytes: D = ["TVK2","vote",chain,obj].
             let d = codec::decode(&bytes).unwrap();
             let obj = d.as_list().unwrap()[3].clone();
@@ -1053,10 +1106,17 @@ impl Node {
         let prop = EProposal { round, valid_round: vr, block: block.id.clone(), pol };
         log(&format!("proposing h={h} r={round} txs={} vr={vr:?}", block.txs.len()));
         let tx = self.tx.clone();
-        let anchor = self.use_anchor_keys();
+        let Some((me, anchor)) = self.signing_keys() else {
+            log(&format!("not proposing h={h} r={round}: validator keys not loaded"));
+            return;
+        };
         tokio::task::spawn_blocking(move || {
-            let keys = if anchor { me.anchor.as_ref() } else { me.vote.as_ref() }.expect("validator signing keys missing");
-            let w = keys.sign_bytes(&bytes).expect("sign").to_value();
+            let keys = if anchor { me.anchor.as_ref() } else { me.vote.as_ref() };
+            let Some(Ok(w)) = keys.map(|k| k.sign_bytes(&bytes)) else {
+                log("proposal signing failed");
+                return;
+            };
+            let w = w.to_value();
             let wire = Value::l(vec![pv, Value::s(&me.id), w]);
             let _ = tx.blocking_send(Ev::SignedProposal { h, r: round, wire, prop });
         });
@@ -1109,6 +1169,7 @@ impl Node {
         self.wire_votes.clear();
         self.wire_props.clear();
         self.pending_decide = None;
+        self.ensure_keys();
         let me = self.me.as_ref().map(|m| m.id.clone());
         self.engine = Engine::new(me, h + 1, engine_vals(&self.st));
         self.started = false;

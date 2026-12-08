@@ -41,9 +41,14 @@ fn err(code: StatusCode, m: &str) -> Response {
     (code, [(header::CONTENT_TYPE, "application/json")], json!({ "error": m }).to_string()).into_response()
 }
 
+/// A node is healthy if it is not halted and committed a block within this
+/// window (the default heartbeat is 30 s). For uptime monitors.
+pub const HEALTH_STALE_MS: u64 = 120_000;
+
 pub fn router(api: Api) -> Router {
     Router::new()
         .route("/v1/status", get(status))
+        .route("/v1/health", get(health))
         .route("/v1/account/{id}", get(account))
         .route("/v1/block/{height}", get(block))
         .route("/v1/blocks", get(blocks))
@@ -57,6 +62,32 @@ pub fn router(api: Api) -> Router {
         .route("/", get(explorer_index))
         .route("/{*path}", get(explorer_file))
         .with_state(api)
+        // Public read data: let browser pages on other origins (the explorer,
+        // pureqoin.com) read it. No cookies or credentials are used.
+        .layer(axum::middleware::map_response(|mut r: Response| async move {
+            r.headers_mut().insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, header::HeaderValue::from_static("*"));
+            r
+        }))
+}
+
+async fn health(AxState(api): AxState<Api>) -> Response {
+    let s = snapshot(&api);
+    let now = crate::node::now_ms();
+    let since = if s.last_commit_ms == 0 { None } else { Some(now.saturating_sub(s.last_commit_ms)) };
+    let healthy = s.state.is_some() && s.halted.is_none() && since.is_some_and(|d| d < HEALTH_STALE_MS);
+    let body = json!({
+        "ok": healthy,
+        "height": s.height,
+        "ms_since_commit": since,
+        "stale_after_ms": HEALTH_STALE_MS,
+        "peer_count": s.peers,
+        "halted": s.halted,
+    });
+    if healthy {
+        ok(body)
+    } else {
+        (StatusCode::SERVICE_UNAVAILABLE, [(header::CONTENT_TYPE, "application/json")], body.to_string()).into_response()
+    }
 }
 
 fn snapshot(api: &Api) -> Shared {
@@ -94,7 +125,7 @@ async fn status(AxState(api): AxState<Api>) -> Response {
 
 async fn account(AxState(api): AxState<Api>, Path(id): Path<String>) -> Response {
     let s = snapshot(&api);
-    let st = s.state.unwrap();
+    let Some(st) = s.state else { return err(StatusCode::SERVICE_UNAVAILABLE, "starting") };
     match st.accounts.get(&id) {
         Some(a) => ok(json!({
             "height": s.height,
@@ -243,13 +274,13 @@ async fn tx_status(AxState(api): AxState<Api>, Path(id): Path<String>) -> Respon
 
 async fn jobs(AxState(api): AxState<Api>) -> Response {
     let s = snapshot(&api);
-    let st = s.state.unwrap();
+    let Some(st) = s.state else { return err(StatusCode::SERVICE_UNAVAILABLE, "starting") };
     ok(json!({ "height": s.height, "jobs": st.jobs.values().map(|j| vj(&j.to_value())).collect::<Vec<_>>() }))
 }
 
 async fn channel(AxState(api): AxState<Api>, Path(id): Path<String>) -> Response {
     let s = snapshot(&api);
-    let st = s.state.unwrap();
+    let Some(st) = s.state else { return err(StatusCode::SERVICE_UNAVAILABLE, "starting") };
     match st.channels.get(&id) {
         Some(c) => ok(json!({ "height": s.height, "status": "finalized", "channel": vj(&c.to_value()) })),
         None => err(StatusCode::NOT_FOUND, "unknown or settled channel"),
@@ -293,6 +324,7 @@ async fn openapi() -> Response {
         "info": {"title": "PureQoin node read API (TVK/2)", "version": "1", "description": "Local, read-only except POST /v1/tx. Canonical TVK/2 objects are embedded as JSON arrays of strings. Not a consensus interface."},
         "paths": {
             "/v1/status": {"get": {"summary": "chain, height, mode, root, supply, validators, peer_count"}},
+            "/v1/health": {"get": {"summary": "200 if not halted and a block was committed in the last 120 s, else 503 (for uptime monitors)"}},
             "/v1/account/{id}": {"get": {"summary": "finalized account [id,liquid,bond,nonce,policy_version,policy,exit_height,recovery,vkeys]"}},
             "/v1/block/{height}": {"get": {"summary": "finalized block B and QC"}},
             "/v1/blocks": {"get": {"summary": "recent block summaries (explorer)"}},

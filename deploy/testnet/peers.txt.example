@@ -1,0 +1,7 @@
+# One host:port per line: the four founding validators (public IPs or DNS names).
+# Copy to /srv/pureqoin/peers.txt on every server. Set SELF_ADDR=<this host:port>
+# in /srv/pureqoin/testnet.env so a node skips its own line.
+# 203.0.113.10:26600
+# 203.0.113.11:26600
+# 203.0.113.12:26600
+# 203.0.113.13:26600

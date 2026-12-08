@@ -567,7 +567,7 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
             "pass": slope <= 0.05 && frac_fin >= 0.99 && p95 < 5000.0
         },
         "hardware": hw(),
-        "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite SLH-DSA-SHA2-256f sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC"
+        "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite ML-DSA-44 sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC"
     });
     std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();
     println!("{}", serde_json::to_string(&summary).unwrap());

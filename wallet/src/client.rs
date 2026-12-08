@@ -71,6 +71,16 @@ impl Client {
         (acct.nonce + 1, acct.policy_version, h)
     }
 
+    /// Like post_tx, but a transport failure is returned instead of exiting
+    /// (for long-running services such as the faucet).
+    pub fn try_post_tx(&self, t: &Value) -> Result<(u16, J), String> {
+        let body = codec::encode(t);
+        let mut r = self.agent.post(&format!("{}/v1/tx", self.base)).content_type("application/json").send(&body[..]).map_err(|e| e.to_string())?;
+        let code = r.status().as_u16();
+        let b = r.body_mut().read_to_vec().unwrap_or_default();
+        Ok((code, serde_json::from_slice(&b).unwrap_or(J::Null)))
+    }
+
     pub fn post_tx(&self, t: &Value) -> (u16, J) {
         let body = codec::encode(t);
         match self.agent.post(&format!("{}/v1/tx", self.base)).content_type("application/json").send(&body[..]) {

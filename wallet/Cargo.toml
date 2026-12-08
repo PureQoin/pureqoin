@@ -1,6 +1,6 @@
 [package]
 name = "pqn-wallet"
-description = "PureQoin TVK/1 CLI wallet: keys, transactions, jobs, channels, offline signing, encrypted backup"
+description = "PureQoin TVK/2 CLI wallet: keys, transactions, jobs, channels, offline signing, encrypted backup, test faucet"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,5 +16,11 @@ clap = { version = "4", features = ["derive", "env"] }
 hex = "0.4"
 qrcode = { version = "0.14", default-features = false }
 serde_json = "1"
+tiny_http = "0.12"
 tvk = { path = "../core" }
 ureq = { version = "3", default-features = false }
+
+[features]
+# Opt-in HTTPS for talking to a public node API (e.g. https://testnet.pureqoin.com).
+# Default builds link no TLS stack and are meant for a local node.
+tls = ["ureq/rustls"]

@@ -110,6 +110,61 @@ code; every client implements the same reading.
 * **Benchmarks**: every run starts from a copy of the funded setup chain and its data is
   deleted afterwards; runs refuse to start below `MIN_FREE_GB` free disk.
 
+### Public testnet (non-consensus; owner's decision 2026-12-08)
+
+The project owner extended the scope from local-only networks to a **public test
+network** (test PQN only, no value, resettable), at the lowest possible cost. Runbook:
+`deploy/testnet/README.md`; guide for participants: `docs/TESTNET.md`.
+
+* **Hosting**: free tiers first (Oracle Always Free ARM VMs, Cloudflare Tunnel, Pages,
+  free WAF rate-limit rule, free uptime monitor); Hetzner ARM as the paid fallback.
+* **Packaging**: one Docker image on Debian 13, whose system OpenSSL is 3.5 (no vendored
+  crypto, same rule as on macOS). The image is built on each server from a git ref.
+* **P2P hardening** (`node/src/p2p.rs`): at most 4 inbound connections per IP; the first frame
+  must be a `hello` of at most 4 KiB within 10 s; an inbound address that breaks framing,
+  canonical encoding, the hello rule or the chain ID is banned for 10 minutes. Loopback is
+  exempt, so local devnets, fault tests and benchmarks behave as before.
+* **API**: `/v1/health` (503 if halted or no commit for 120 s) for uptime monitors; responses
+  carry `Access-Control-Allow-Origin: *` (public read data, no credentials); handlers return
+  503 instead of panicking while the node starts. The API still binds localhost; the tunnel
+  publishes it.
+* **Faucet** (`pqn faucet`): 0.5 PQN per claim, once per 24 h per account and per client IP
+  (salted hash, never the raw IP), rolling 500 PQN/day cap, recipient must be registered.
+  0.5 PQN is below `MIN_BOND`, so faucet coins alone cannot make a validator.
+* **Stake safety at launch**: T7 switches to stake mode as soon as four accounts bond ≥ 1 PQN.
+  Founders therefore bond their rewards (hourly `auto-bond.sh`) before the faucet opens; the
+  faucet's daily cap is below one founder's hourly rewards.
+* **Fix (2026-12-08): validator keys declared after node start.** A node loads its key file at
+  start. When `pqn validator-keys` added vote/anchor keys later and the account then entered the
+  active set, the node had no signing keys in memory and its signing task panicked; with all
+  four new validators affected the chain halted (found by the 8-validator benchmark: the four
+  new accounts' bonds landed first, so they alone formed the stake set at the epoch). Now the
+  node re-reads its key file whenever it is in the set without matching keys, signs only with
+  keys equal to those declared on chain, and never panics (without keys it logs a warning and
+  stays a non-signing full node).
+* **Open issue O-2 (operational): bootstrap → stake hand-over.** The first epoch with four bonded
+  candidates replaces the genesis set with the top bonded accounts, even if no founder has
+  bonded. Mitigation: founders bond before anyone else can (runbook step 5).
+* **Open issue O-1 (candidate for TVK/2.1)**: there is no penalty or rotation-skip for an
+  *offline* validator. At its scheduled heights round 0 times out before the next validator
+  proposes, and the block reward still goes to the scheduled (offline) proposer, because the
+  header's reward recipient is `scheduled_proposer(prior, h)` regardless of round (T5/T7).
+  Equivocation is the only slashable fault. The testnet will measure how much this costs.
+
+### Benchmark harness erratum B-1 (2026-12-08)
+
+The application-layer WAN emulator (`--emulate-rtt-ms`) delayed each outbound frame by
+`rtt/2` measured from when the link's writer *dequeued* it, so frames on one link were released
+one delay apart: a link carried at most `1000 / (rtt/2)` frames per second (about 13/s at
+150 ms). Under load, votes queued behind transaction frames or were dropped, and consensus
+stalled: the 2026-12-08 TVK/2 matrix showed ~0 TPS at 80 and 150 ms. Real TCP pipelines frames,
+so this was a harness artifact, not protocol behaviour. **Fix:** frames carry their queue time
+and are released at `queue time + rtt/2` (still in order), as on a real link. After the fix, at
+150 ms RTT with 4 validators: 100 TPS offered → 4500/4500 finalized (p50 1.05 s); 1000 TPS
+offered → 45000/45000 finalized (p95 2.56 s). All WAN (rtt > 0) numbers measured before the fix,
+including the TVK/1 20 ms runs in `docs/RESULTS-TVK1.md`, understate throughput and are
+superseded; the invalid TVK/2 run is kept outside the repository for reference.
+
 ## Repository / organization
 
 * Code: GitHub organization `pureqoin` — `pureqoin/pureqoin` (Rust node, wallet,

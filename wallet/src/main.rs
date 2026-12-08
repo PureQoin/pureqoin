@@ -6,6 +6,7 @@
 
 mod backup;
 mod client;
+mod faucet;
 mod verify;
 
 use clap::{Parser, Subcommand};
@@ -179,6 +180,30 @@ enum Cmd {
     },
     /// Replay and verify an exported chain from genesis (QCs, roots, supply).
     Verify { dir: PathBuf },
+    /// Run a test-network faucet (HTTP) that pays from this wallet. TEST PQN ONLY.
+    Faucet {
+        /// Listen address (keep it local; put a tunnel or proxy in front).
+        #[arg(long, default_value = "127.0.0.1:8090")]
+        listen: String,
+        /// Amount per claim (atoms or "<x>PQN"). Keep it below MIN_BOND (1 PQN).
+        #[arg(long, default_value = "0.5PQN")]
+        amount: String,
+        /// Hours before the same account or IP may claim again.
+        #[arg(long, default_value_t = 24)]
+        window_hours: u64,
+        /// Total paid out per rolling 24 hours.
+        #[arg(long, default_value = "500PQN")]
+        daily_cap: String,
+        /// File that remembers recent claims (salted IP hashes, not IPs).
+        #[arg(long, default_value = "faucet-state.json")]
+        state: PathBuf,
+        /// Use the CF-Connecting-IP header as the client IP (only behind Cloudflare).
+        #[arg(long)]
+        trust_cf: bool,
+        /// Public node API URL to link in responses, e.g. https://testnet.pureqoin.com
+        #[arg(long)]
+        public_api: Option<String>,
+    },
     /// Print a payment-request URI and render it as a QR code in the terminal.
     Invoice {
         #[arg(long)]
@@ -600,6 +625,19 @@ fn main() {
         Cmd::Backup { out } => backup::backup(&cli.wallet, &out),
         Cmd::Restore { input, out } => backup::restore(&input, &out),
         Cmd::Export { out, genesis } => c.export(&out, &genesis),
+        Cmd::Faucet { listen, amount, window_hours, daily_cap, state, trust_cf, public_api } => {
+            let w = load_wallet(&cli.wallet);
+            let cfg = faucet::Cfg {
+                listen,
+                amount: parse_amount(&amount),
+                window_ms: window_hours.max(1) * 3_600_000,
+                daily_cap: parse_amount(&daily_cap),
+                state_path: state,
+                trust_cf,
+                public_api,
+            };
+            faucet::run(c, w, cfg);
+        }
         Cmd::Verify { dir } => {
             let ok = verify::verify_export(&dir);
             std::process::exit(if ok { 0 } else { 1 });
