@@ -9,10 +9,20 @@ use tvk::state::State;
 
 pub const MAX_POOL: usize = 50_000;
 pub const MAX_PER_SENDER: usize = 128;
+/// Default memory budget (`--mempool-mb`). A parsed TVK/2 tx holds its
+/// encoding plus a decoded copy of the witness: about twice its wire size.
+pub const DEFAULT_BYTES: usize = 256 << 20;
+
+/// Estimated resident size of a pending tx (parsed copies + indexes).
+fn mem_size(t: &Tx) -> usize {
+    2 * t.size + 512
+}
 
 pub struct Mempool {
     pub txs: HashMap<String, (Tx, Instant)>,
     by_sender: HashMap<String, BTreeMap<u64, String>>,
+    bytes: usize,
+    pub max_bytes: usize,
 }
 
 #[derive(Debug)]
@@ -23,12 +33,18 @@ pub enum Reject {
 }
 
 impl Mempool {
-    pub fn new() -> Mempool {
-        Mempool { txs: HashMap::new(), by_sender: HashMap::new() }
+    /// `max_bytes`: memory budget (DEFAULT_BYTES if 0).
+    pub fn new(max_bytes: usize) -> Mempool {
+        Mempool { txs: HashMap::new(), by_sender: HashMap::new(), bytes: 0, max_bytes: if max_bytes == 0 { DEFAULT_BYTES } else { max_bytes } }
     }
 
     pub fn len(&self) -> usize {
         self.txs.len()
+    }
+
+    /// Estimated memory held by pending transactions.
+    pub fn bytes(&self) -> usize {
+        self.bytes
     }
 
     /// Admission against the latest finalized state (next height `h`).
@@ -88,9 +104,13 @@ impl Mempool {
         if q.contains_key(&tx.nonce) {
             return Err(Reject::Duplicate("nonce already pending".into()));
         }
-        if self.txs.len() >= MAX_POOL || q.len() >= MAX_PER_SENDER {
+        if self.txs.len() >= MAX_POOL || q.len() >= MAX_PER_SENDER || self.bytes + mem_size(&tx) > self.max_bytes {
+            if q.is_empty() {
+                self.by_sender.remove(&tx.sender);
+            }
             return Err(Reject::Full);
         }
+        self.bytes += mem_size(&tx);
         q.insert(tx.nonce, tx.txid.clone());
         self.txs.insert(tx.txid.clone(), (tx, Instant::now()));
         Ok(())
@@ -131,6 +151,7 @@ impl Mempool {
         }
         for id in &drop {
             if let Some((t, _)) = self.txs.remove(id) {
+                self.bytes -= mem_size(&t);
                 if let Some(q) = self.by_sender.get_mut(&t.sender) {
                     q.remove(&t.nonce);
                     if q.is_empty() {

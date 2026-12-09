@@ -16,5 +16,6 @@ clap = { version = "4", features = ["derive"] }
 hex = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde_json = "1"
+sha2 = "0.10"
 tokio = { version = "1", features = ["full"] }
 tvk = { path = "../core" }

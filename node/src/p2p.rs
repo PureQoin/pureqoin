@@ -33,10 +33,31 @@ const OUT_QUEUE: usize = 512;
 /// height stalls). Counting frames alone let a peer that stopped reading pin
 /// 512 full blocks (~11 MB each): about 5.6 GB, more than a small server has.
 pub const OUT_QUEUE_BYTES: usize = 48 << 20;
-/// Bytes of received frames that may wait for the node's event loop, across
-/// all connections. When it is used up, readers stop reading (TCP backpressure)
-/// until the node catches up.
-pub const IN_FLIGHT_KIB: usize = 96 << 10;
+/// Default memory for network buffers (`--net-buffer-mb`): encoded outbound
+/// frames alive in any peer queue, counted once however many peers share them.
+/// The per-peer caps alone scaled with the peer count: a 32-validator mesh on
+/// one machine queued ~1 GB per node within 20 s of overload (2026-12-09).
+pub const NET_BUFFER_DEFAULT: usize = 256 << 20;
+/// Received bytes that may wait for the node's event loop (all connections
+/// together) are at most this, and at most half the network buffer. When it is
+/// used up, readers stop reading (TCP backpressure) until the node catches up.
+pub const IN_FLIGHT_MAX_KIB: usize = 96 << 10;
+/// Frames up to this size (votes, tips, control) may use SMALL_HEADROOM_PCT
+/// more than the budget, so large proposals or tx gossip cannot starve votes.
+const SMALL_FRAME: usize = 64 << 10;
+const SMALL_HEADROOM_PCT: usize = 25;
+/// Share of the budget that transaction gossip may use (consensus first).
+const TX_SHARE_PCT: usize = 50;
+/// A received frame over SMALL_FRAME takes its in-flight permit before its
+/// body is read, sized for the raw bytes, the decoded tree and the canonical
+/// re-encode. Before (2026-12-09) the permit came after decoding, so 31 peers
+/// re-gossiping one multi-MB proposal held ~31 unbudgeted decoded copies.
+const DECODE_FACTOR: usize = 3;
+/// An exact copy of a large frame received within this window (from any peer)
+/// is skipped before decoding. Stalled heights re-gossip every proposal to
+/// every peer each tick; the node would drop the copies anyway. Later copies
+/// still get through, so eventual delivery is unchanged.
+const DUP_WINDOW: Duration = Duration::from_secs(3);
 
 /// A peer's outbound queue and the bytes now waiting in it.
 #[derive(Clone)]
@@ -45,17 +66,35 @@ struct PeerTx {
     queued: Arc<AtomicUsize>,
 }
 
+/// An encoded outbound frame. Its bytes count toward the node's network budget
+/// from creation until the last queue (or cache) holding it lets go.
+pub struct Frame {
+    bytes: Vec<u8>,
+    live: Arc<AtomicUsize>,
+}
+impl std::ops::Deref for Frame {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+impl Drop for Frame {
+    fn drop(&mut self) {
+        self.live.fetch_sub(self.bytes.len(), Ordering::Relaxed);
+    }
+}
+
 pub type PeerId = u64;
 
 /// An outbound frame and the time it was queued. The WAN emulator delays a
 /// frame relative to when it was queued, so frames on one link overlap in
 /// flight as they do on real TCP (they are not serialized one delay apart).
-type Out = (tokio::time::Instant, Arc<Vec<u8>>);
+type Out = (tokio::time::Instant, Arc<Frame>);
 
 #[derive(Debug)]
 pub enum NetEvent {
     Connected(PeerId, String),
-    /// The permit holds the frame's share of IN_FLIGHT_KIB until the event is handled.
+    /// The permit holds the frame's share of the in-flight budget until the event is handled.
     Frame(PeerId, String, Value, OwnedSemaphorePermit),
     Disconnected(PeerId),
 }
@@ -69,10 +108,18 @@ pub struct Net {
     pub conns: Arc<AtomicUsize>,
     pub bytes_in: Arc<AtomicU64>,
     pub bytes_out: Arc<AtomicU64>,
-    /// Frames dropped because a peer's queue was full.
+    /// Frames dropped because a peer's queue was full or the budget was used up.
     pub out_dropped: Arc<AtomicU64>,
+    /// Bytes of encoded outbound frames now alive (each counted once).
+    pub out_live: Arc<AtomicUsize>,
+    /// Limit for `out_live` (bytes); see NET_BUFFER_DEFAULT.
+    pub out_budget: usize,
     /// Received bytes (KiB permits) not yet handled by the node.
     pub in_flight: Arc<Semaphore>,
+    pub in_flight_kib: usize,
+    /// Large frames skipped as exact recent duplicates (before decoding).
+    pub in_dup_skipped: Arc<AtomicU64>,
+    recent_large: Arc<Mutex<HashMap<[u8; 32], Instant>>>,
     events: mpsc::Sender<NetEvent>,
     /// Application-layer WAN emulation (benchmarks only; labeled as such):
     /// one-way delay per frame and TCP-retransmission stalls for "lost" frames.
@@ -99,17 +146,20 @@ impl std::fmt::Display for FrameErr {
     }
 }
 
-pub fn encode_frame(chain: &str, kind: &str, payload: Value) -> Arc<Vec<u8>> {
+pub fn encode_frame(chain: &str, kind: &str, payload: Value) -> Vec<u8> {
     let f = Value::l(vec![Value::s("TVK2"), Value::s(chain), Value::s(kind), payload]);
     let body = codec::encode(&f);
     let mut out = Vec::with_capacity(body.len() + 4);
     out.extend_from_slice(&(body.len() as u32).to_be_bytes());
     out.extend_from_slice(&body);
-    Arc::new(out)
+    out
 }
 
 impl Net {
-    pub fn new(chain: String, events: mpsc::Sender<NetEvent>) -> Net {
+    /// `net_buffer`: bytes for outbound frames (NET_BUFFER_DEFAULT if 0).
+    pub fn new(chain: String, events: mpsc::Sender<NetEvent>, net_buffer: usize) -> Net {
+        let out_budget = if net_buffer == 0 { NET_BUFFER_DEFAULT } else { net_buffer };
+        let in_flight_kib = (out_budget / 2 / 1024).clamp(4 << 10, IN_FLIGHT_MAX_KIB);
         Net {
             chain,
             node_id: tvk::crypto::random_id(),
@@ -119,7 +169,12 @@ impl Net {
             bytes_in: Arc::new(AtomicU64::new(0)),
             bytes_out: Arc::new(AtomicU64::new(0)),
             out_dropped: Arc::new(AtomicU64::new(0)),
-            in_flight: Arc::new(Semaphore::new(IN_FLIGHT_KIB)),
+            out_live: Arc::new(AtomicUsize::new(0)),
+            out_budget,
+            in_flight: Arc::new(Semaphore::new(in_flight_kib)),
+            in_flight_kib,
+            in_dup_skipped: Arc::new(AtomicU64::new(0)),
+            recent_large: Arc::new(Mutex::new(HashMap::new())),
             events,
             emu_one_way: Duration::ZERO,
             emu_loss: 0.0,
@@ -157,25 +212,58 @@ impl Net {
         self.peers.lock().unwrap().len()
     }
 
-    pub fn send(&self, peer: PeerId, kind: &str, payload: Value) {
-        let f = encode_frame(&self.chain, kind, payload);
-        self.send_raw(peer, f);
+    /// Encode a frame and count it in the budget, or None (counted as dropped)
+    /// if it does not fit: transaction gossip may use TX_SHARE_PCT of the
+    /// budget, other frames all of it, and small frames a little more.
+    pub fn frame(&self, kind: &str, payload: Value) -> Option<Arc<Frame>> {
+        let n = codec::encoded_len(&payload) + kind.len() + self.chain.len() + 20;
+        let limit = if kind == "tx" {
+            self.out_budget / 100 * TX_SHARE_PCT
+        } else if n <= SMALL_FRAME {
+            self.out_budget / 100 * (100 + SMALL_HEADROOM_PCT)
+        } else {
+            self.out_budget
+        };
+        let live = self.out_live.load(Ordering::Relaxed);
+        if live > 0 && live + n > limit {
+            self.out_dropped.fetch_add(1, Ordering::Relaxed);
+            return None;
+        }
+        Some(self.wrap(encode_frame(&self.chain, kind, payload)))
     }
 
-    fn send_raw(&self, peer: PeerId, f: Arc<Vec<u8>>) {
+    /// Count already-encoded bytes in the budget (no limit check).
+    fn wrap(&self, bytes: Vec<u8>) -> Arc<Frame> {
+        self.out_live.fetch_add(bytes.len(), Ordering::Relaxed);
+        Arc::new(Frame { bytes, live: self.out_live.clone() })
+    }
+
+    /// A frame the caller keeps and may send again (e.g. its own proposal):
+    /// always created, and counted in the budget while it is held.
+    pub fn frame_kept(&self, kind: &str, payload: Value) -> Arc<Frame> {
+        self.wrap(encode_frame(&self.chain, kind, payload))
+    }
+
+    pub fn send(&self, peer: PeerId, kind: &str, payload: Value) {
+        if let Some(f) = self.frame(kind, payload) {
+            self.send_frame(peer, &f);
+        }
+    }
+
+    pub fn send_frame(&self, peer: PeerId, f: &Arc<Frame>) {
         let p = self.peers.lock().unwrap().get(&peer).cloned();
         if let Some(p) = p {
-            self.enqueue(&p, tokio::time::Instant::now(), f);
+            self.enqueue(&p, tokio::time::Instant::now(), f.clone());
         }
     }
 
     /// Backpressure: drop for a slow peer rather than block consensus, and
-    /// never hold more than OUT_QUEUE_BYTES for one peer (one frame always fits
-    /// an empty queue).
-    fn enqueue(&self, p: &PeerTx, now: tokio::time::Instant, f: Arc<Vec<u8>>) {
+    /// never hold more than OUT_QUEUE_BYTES (or the whole budget, if smaller)
+    /// for one peer (one frame always fits an empty queue).
+    fn enqueue(&self, p: &PeerTx, now: tokio::time::Instant, f: Arc<Frame>) {
         let n = f.len();
         let q = p.queued.load(Ordering::Relaxed);
-        if q > 0 && q + n > OUT_QUEUE_BYTES {
+        if q > 0 && q + n > OUT_QUEUE_BYTES.min(self.out_budget) {
             self.out_dropped.fetch_add(1, Ordering::Relaxed);
             return;
         }
@@ -187,7 +275,15 @@ impl Net {
     }
 
     pub fn broadcast(&self, kind: &str, payload: Value, except: Option<PeerId>) {
-        let f = encode_frame(&self.chain, kind, payload);
+        if self.peer_count() == 0 || (except.is_some() && self.peer_count() == 1) {
+            return;
+        }
+        if let Some(f) = self.frame(kind, payload) {
+            self.broadcast_frame(&f, except);
+        }
+    }
+
+    pub fn broadcast_frame(&self, f: &Arc<Frame>, except: Option<PeerId>) {
         let peers: Vec<(PeerId, PeerTx)> = self.peers.lock().unwrap().iter().map(|(k, v)| (*k, v.clone())).collect();
         let now = tokio::time::Instant::now();
         for (id, p) in peers {
@@ -293,15 +389,16 @@ impl Net {
         let mut bucket = TokenBucket::new(4000.0, 8000.0); // TVK/2 txs are ~3-5 KB; 1000 TPS needs headroom
         loop {
             let frame = if got_hello {
-                read_frame(&mut rd, &self.chain, MAX_FRAME).await
+                read_frame(&mut rd, &self.chain, MAX_FRAME, Some(&self)).await
             } else {
-                match tokio::time::timeout(HELLO_TIMEOUT, read_frame(&mut rd, &self.chain, HELLO_MAX)).await {
+                match tokio::time::timeout(HELLO_TIMEOUT, read_frame(&mut rd, &self.chain, HELLO_MAX, None)).await {
                     Ok(r) => r,
                     Err(_) => Err(FrameErr::Io("no hello within timeout".into())),
                 }
             };
             let frame = match frame {
-                Ok(f) => f,
+                Ok(Some(f)) => f,
+                Ok(None) => continue, // recent duplicate, skipped undecoded
                 Err(FrameErr::Proto(m)) => {
                     if let Some(ip) = inbound {
                         self.ban(ip, &m);
@@ -331,11 +428,19 @@ impl Net {
                 break;
             }
             if kind == "tx" && !bucket.take() {
-                self.enqueue(&ptx, tokio::time::Instant::now(), encode_frame(&self.chain, "error", Value::l(vec![Value::s("rate_limited")])));
+                if let Some(f) = self.frame("error", Value::l(vec![Value::s("rate_limited")])) {
+                    self.enqueue(&ptx, tokio::time::Instant::now(), f);
+                }
                 continue;
             }
-            let kib = (frame.2.div_ceil(1024) as u32).min(IN_FLIGHT_KIB as u32);
-            let Ok(permit) = self.in_flight.clone().acquire_many_owned(kib).await else { break };
+            let permit = match frame.3 {
+                Some(p) => p,
+                None => {
+                    let kib = (frame.2.div_ceil(1024) as u32).min(self.in_flight_kib as u32);
+                    let Ok(p) = self.in_flight.clone().acquire_many_owned(kib).await else { break };
+                    p
+                }
+            };
             if self.events.send(NetEvent::Frame(id, kind, payload, permit)).await.is_err() {
                 break;
             }
@@ -353,9 +458,11 @@ fn valid_hello(p: &Value) -> bool {
     p.tuple(3).is_ok_and(|f| f[0].as_lit("1").is_ok() && f[1].as_id().is_ok() && f[2].as_id().is_ok())
 }
 
-/// Read one frame of at most `max` bytes: (kind, payload, total_bytes).
+/// Read one frame of at most `max` bytes: (kind, payload, total_bytes, permit).
 /// Errors close the connection; `Proto` errors may also ban the sender.
-pub async fn read_frame<R: AsyncReadExt + Unpin>(rd: &mut R, chain: &str, max: usize) -> Result<(String, Value, usize), FrameErr> {
+/// With `net`, a frame over SMALL_FRAME first takes its in-flight permit (see
+/// DECODE_FACTOR), and an exact recent copy of one is skipped: `Ok(None)`.
+pub async fn read_frame<R: AsyncReadExt + Unpin>(rd: &mut R, chain: &str, max: usize, net: Option<&Net>) -> Result<Option<Read>, FrameErr> {
     let io = |e: std::io::Error| FrameErr::Io(e.to_string());
     let proto = |e: &dyn std::fmt::Display| FrameErr::Proto(e.to_string());
     let mut lb = [0u8; 4];
@@ -364,16 +471,58 @@ pub async fn read_frame<R: AsyncReadExt + Unpin>(rd: &mut R, chain: &str, max: u
     if len == 0 || len > max.min(MAX_FRAME) {
         return Err(FrameErr::Proto(format!("bad frame length {len}")));
     }
+    let large = net.filter(|_| len > SMALL_FRAME);
+    let permit = match large {
+        Some(n) => {
+            let kib = ((len * DECODE_FACTOR).div_ceil(1024) as u32).min(n.in_flight_kib as u32);
+            Some(n.in_flight.clone().acquire_many_owned(kib).await.map_err(|_| FrameErr::Io("closing".into()))?)
+        }
+        None => None,
+    };
     let mut buf = vec![0u8; len];
     tokio::time::timeout(Duration::from_secs(120), rd.read_exact(&mut buf)).await.map_err(|_| FrameErr::Io("read timeout".into()))?.map_err(io)?;
+    if let Some(n) = large {
+        if n.recent_duplicate(&buf) {
+            return Ok(None);
+        }
+    }
     let v = codec::decode_limited(&buf, MAX_FRAME).map_err(|e| proto(&e))?;
+    drop(buf);
     let f = v.tuple(4).map_err(|e| proto(&e))?;
     f[0].as_lit("TVK2").map_err(|e| proto(&e))?;
     if f[1].as_str().map_err(|e| proto(&e))? != chain {
         return Err(FrameErr::Proto("chain mismatch".into()));
     }
     let kind = f[2].as_str().map_err(|e| proto(&e))?.to_string();
-    Ok((kind, f[3].clone(), len + 4))
+    let Value::List(mut items) = v else { unreachable!("tuple(4) checked") };
+    let payload = items.pop().expect("tuple(4) checked");
+    Ok(Some((kind, payload, len + 4, permit)))
+}
+
+/// A received frame: (kind, payload, total_bytes, in-flight permit if taken).
+pub type Read = (String, Value, usize, Option<OwnedSemaphorePermit>);
+
+impl Net {
+    /// Was this exact large frame received within DUP_WINDOW? Records it if not.
+    fn recent_duplicate(&self, bytes: &[u8]) -> bool {
+        use sha2::{Digest, Sha256};
+        let key: [u8; 32] = Sha256::digest(bytes).into();
+        let now = Instant::now();
+        let mut m = self.recent_large.lock().unwrap();
+        if m.len() > 256 {
+            m.retain(|_, t| now.duration_since(*t) < DUP_WINDOW);
+        }
+        match m.get(&key) {
+            Some(t) if now.duration_since(*t) < DUP_WINDOW => {
+                self.in_dup_skipped.fetch_add(1, Ordering::Relaxed);
+                true
+            }
+            _ => {
+                m.insert(key, now);
+                false
+            }
+        }
+    }
 }
 
 struct TokenBucket {

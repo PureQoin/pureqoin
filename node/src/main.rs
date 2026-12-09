@@ -45,6 +45,16 @@ struct Args {
     /// Do not relay gossip (full-mesh benchmark topologies).
     #[arg(long)]
     no_relay: bool,
+    /// Memory for outbound network frames (MiB; each frame counted once however
+    /// many peers it goes to). Received frames waiting for the node use at most
+    /// half as much (max 96). When used up, gossip is dropped (consensus messages
+    /// are re-sent while a height stalls). Not a consensus rule.
+    #[arg(long, default_value_t = 256)]
+    net_buffer_mb: usize,
+    /// Memory budget for pending transactions (MiB, estimated); past it,
+    /// submissions get 429 "mempool full". Not a consensus rule.
+    #[arg(long, default_value_t = 256)]
+    mempool_mb: usize,
     /// BENCHMARK ONLY: emulated round-trip time added to every link (ms).
     #[arg(long, default_value_t = 0)]
     emulate_rtt_ms: u64,
@@ -71,15 +81,16 @@ async fn main() {
     node::log(&format!("PureQoin TVK/2 node; OpenSSL {}; chain {}..; label {}", tvk::crypto::openssl_version(), &g.chain[..16], g.label));
     let (tx, mut rx) = mpsc::channel::<node::Ev>(8192);
     let (ntx, mut nrx) = mpsc::channel(4096);
-    let mut net = p2p::Net::new(g.chain.clone(), ntx);
+    let mut net = p2p::Net::new(g.chain.clone(), ntx, a.net_buffer_mb.max(8) << 20);
     net.emu_one_way = std::time::Duration::from_millis(a.emulate_rtt_ms / 2);
     net.emu_loss = a.emulate_loss_pct / 100.0;
     if a.emulate_rtt_ms > 0 || a.emulate_loss_pct > 0.0 {
         node::log(&format!("WAN EMULATION (application layer): rtt {} ms, loss {}%", a.emulate_rtt_ms, a.emulate_loss_pct));
     }
+    node::log(&format!("memory budgets: network buffers {} MiB, mempool {} MiB", a.net_buffer_mb.max(8), a.mempool_mb.max(8)));
     let store = store::Store::open(&a.data).expect("open store");
     let shared = Arc::new(RwLock::new(node::Shared::default()));
-    let cfg = node::Config { data: a.data.clone(), key_dir: a.key.clone(), min_block_ms: a.min_block_ms, heartbeat_ms: a.heartbeat_ms, relay: !a.no_relay };
+    let cfg = node::Config { data: a.data.clone(), key_dir: a.key.clone(), min_block_ms: a.min_block_ms, heartbeat_ms: a.heartbeat_ms, relay: !a.no_relay, mempool_bytes: a.mempool_mb.max(8) << 20 };
     let mut n = node::Node::new(&g, me, net.clone(), store, cfg, shared.clone(), tx.clone());
 
     tokio::spawn(net.clone().listen(a.listen.clone()));

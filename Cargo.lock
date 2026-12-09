@@ -826,6 +826,7 @@ dependencies = [
  "hex",
  "rusqlite",
  "serde_json",
+ "sha2",
  "tokio",
  "tvk",
 ]

@@ -4,7 +4,7 @@
 //! been persisted.
 
 use crate::mempool::{Mempool, Reject};
-use crate::p2p::{Net, NetEvent, PeerId};
+use crate::p2p::{Frame, Net, NetEvent, PeerId};
 use crate::store::Store;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -59,11 +59,22 @@ pub struct Load {
     pub rss_kb: u64,
     pub events_queued: usize,
     pub out_queued_bytes: usize,
+    /// Encoded outbound bytes alive (each frame once) and the limit.
+    pub out_live_bytes: usize,
+    pub out_budget_bytes: usize,
     pub out_dropped: u64,
+    pub in_dup_skipped: u64,
     pub in_flight_kib: usize,
     pub future_msgs: usize,
+    pub future_bytes: usize,
     pub round_blocks: usize,
+    pub mempool_bytes: usize,
+    pub mempool_budget_bytes: usize,
 }
+
+/// Messages for a height not started yet: at most this many, and this many bytes.
+const FUTURE_MAX: usize = 1024;
+const FUTURE_BYTES: usize = 64 << 20;
 
 /// Resident memory of this process (Linux; 0 elsewhere).
 fn rss_kb() -> u64 {
@@ -83,6 +94,8 @@ pub struct Config {
     /// Heartbeat: start the next height after this long even with no transactions (ms).
     pub heartbeat_ms: u64,
     pub relay: bool,
+    /// Mempool memory budget (bytes, estimated in-memory size).
+    pub mempool_bytes: usize,
 }
 
 struct HistCache(Vec<(u64, Vec<Validator>)>); // (from_height_of_state, set)
@@ -170,8 +183,12 @@ pub struct Node {
     blocks: HashMap<String, Entry>,
     wire_votes: HashMap<(u64, bool, String), Value>,
     wire_props: HashMap<u64, Value>,
+    /// Proposals for this height, encoded once: re-sent while a height stalls
+    /// without a fresh multi-megabyte copy per tick (counted in the net budget).
+    prop_frames: HashMap<u64, Arc<Frame>>,
     future: VecDeque<(PeerId, String, Value)>,
     future_ids: HashSet<String>,
+    future_bytes: usize,
     mempool: Mempool,
     seen: HashSet<String>,
     seen_order: VecDeque<String>,
@@ -308,6 +325,7 @@ impl Node {
             }
         };
         let me_id = me.as_ref().map(|i| i.id.clone());
+        let mempool_bytes = cfg.mempool_bytes;
         let engine = Engine::new(me_id, st.height + 1, engine_vals(&st));
         let st_arc = Arc::new(st.clone());
         let root = st.root();
@@ -332,9 +350,11 @@ impl Node {
             blocks: HashMap::new(),
             wire_votes: HashMap::new(),
             wire_props: HashMap::new(),
+            prop_frames: HashMap::new(),
             future: VecDeque::new(),
             future_ids: HashSet::new(),
-            mempool: Mempool::new(),
+            future_bytes: 0,
+            mempool: Mempool::new(mempool_bytes),
             seen: HashSet::new(),
             seen_order: VecDeque::new(),
             pending_decide: None,
@@ -587,7 +607,9 @@ impl Node {
         } else {
             Self::content_id(kind, &payload)
         };
-        if self.future.len() < 1024 && self.future_ids.insert(id) {
+        let n = codec::encoded_len(&payload);
+        if self.future.len() < FUTURE_MAX && self.future_bytes + n <= FUTURE_BYTES && self.future_ids.insert(id) {
+            self.future_bytes += n;
             self.future.push_back((p, kind.to_string(), payload));
         }
     }
@@ -625,6 +647,7 @@ impl Node {
                     // Replay messages for this height that arrived early.
                     let buf: Vec<_> = self.future.drain(..).collect();
                     self.future_ids.clear();
+                    self.future_bytes = 0;
                     for (p, k, v) in buf {
                         self.on_frame(p, &k, v);
                     }
@@ -658,7 +681,9 @@ impl Node {
                 if h == self.h() {
                     self.wire_props.insert(r, wire.clone());
                     self.seen("proposal", &wire);
-                    self.net.broadcast("proposal", wire, None);
+                    let f = self.net.frame_kept("proposal", wire);
+                    self.net.broadcast_frame(&f, None);
+                    self.prop_frames.insert(r, f);
                     self.drive(|e, o| e.own_proposal(prop, o));
                 }
             }
@@ -686,10 +711,16 @@ impl Node {
                 rss_kb: rss_kb(),
                 events_queued: self.tx.max_capacity() - self.tx.capacity(),
                 out_queued_bytes: self.net.out_queued(),
+                out_live_bytes: self.net.out_live.load(std::sync::atomic::Ordering::Relaxed),
+                out_budget_bytes: self.net.out_budget,
                 out_dropped: self.net.out_dropped.load(std::sync::atomic::Ordering::Relaxed),
-                in_flight_kib: crate::p2p::IN_FLIGHT_KIB - self.net.in_flight.available_permits(),
+                in_dup_skipped: self.net.in_dup_skipped.load(std::sync::atomic::Ordering::Relaxed),
+                in_flight_kib: self.net.in_flight_kib - self.net.in_flight.available_permits(),
                 future_msgs: self.future.len(),
+                future_bytes: self.future_bytes,
                 round_blocks: self.blocks.len(),
+                mempool_bytes: self.mempool.bytes(),
+                mempool_budget_bytes: self.mempool.max_bytes,
             };
             self.shared.write().unwrap().load = load;
         }
@@ -717,15 +748,33 @@ impl Node {
                 msgs.push(("vote", w.clone()));
             }
         }
-        for (r, w) in &self.wire_props {
-            if *r == self.engine.round || self.engine.proposal(*r).is_some() {
-                msgs.push(("proposal", w.clone()));
+        // Proposals (ours and peers': Tendermint's gossip assumption) go out
+        // from one cached encoding per round. A peer's proposal is encoded on
+        // first re-send, within the network budget; rounds no longer re-sent
+        // leave the cache.
+        let rounds: Vec<u64> = self.wire_props.keys().copied().filter(|r| *r == self.engine.round || self.engine.proposal(*r).is_some()).collect();
+        self.prop_frames.retain(|r, _| rounds.contains(r));
+        let mut frames: Vec<Arc<Frame>> = Vec::new();
+        for r in rounds {
+            if !self.prop_frames.contains_key(&r) {
+                if let Some(f) = self.net.frame("proposal", self.wire_props[&r].clone()) {
+                    self.prop_frames.insert(r, f);
+                }
+            }
+            if let Some(f) = self.prop_frames.get(&r) {
+                frames.push(f.clone());
             }
         }
         for (k, v) in msgs {
             match to {
                 Some(p) => self.net.send(p, k, v),
                 None => self.net.broadcast(k, v, None),
+            }
+        }
+        for f in frames {
+            match to {
+                Some(p) => self.net.send_frame(p, &f),
+                None => self.net.broadcast_frame(&f, None),
             }
         }
     }
@@ -1210,6 +1259,7 @@ impl Node {
         self.blocks.clear();
         self.wire_votes.clear();
         self.wire_props.clear();
+        self.prop_frames.clear();
         self.pending_decide = None;
         self.ensure_keys();
         let me = self.me.as_ref().map(|m| m.id.clone());
@@ -1232,6 +1282,7 @@ impl Node {
         let next = h + 1;
         self.future.retain(|(_, k, v)| msg_height(k, v).is_none_or(|x| x >= next));
         self.future_ids = self.future.iter().map(|(_, k, v)| Self::content_id(k, v)).collect();
+        self.future_bytes = self.future.iter().map(|(_, _, v)| codec::encoded_len(v)).sum();
     }
 }
 

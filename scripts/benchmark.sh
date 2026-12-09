@@ -27,6 +27,18 @@ SENDERS="${SENDERS:-3000}"
 L2="${L2:-1 8 32 128}"
 MIN_FREE_GB="${MIN_FREE_GB:-30}"
 HEARTBEAT_MS="${HEARTBEAT_MS:-30000}"
+# Memory (lesson from 2026-12-09: 32 nodes reached 42 GiB on a 36 GB Mac and it
+# hard-reset). All nodes of a network share NODE_MEM_MB (default 40% of RAM):
+# each gets network buffers and a mempool budget from it (node flags, not
+# consensus rules). A watchdog stops a run if the nodes' summed RSS passes
+# RSS_LIMIT_MB (default 60% of RAM) and marks it ABORTED-memory.
+RAM_MB=$(( $(sysctl -n hw.memsize 2>/dev/null || awk '/MemTotal/{print $2*1024}' /proc/meminfo) / 1048576 ))
+NODE_MEM_MB="${NODE_MEM_MB:-$(( RAM_MB * 40 / 100 ))}"
+RSS_LIMIT_MB="${RSS_LIMIT_MB:-$(( RAM_MB * 60 / 100 ))}"
+node_budget() { # N -> "net_mb mempool_mb": per node, minus ~130 MB base + future buffer; net buffers add half again for inbound
+  local per=$(( NODE_MEM_MB / $1 - 130 )); local b=$(( per * 2 / 5 ))
+  [ "$b" -gt 256 ] && b=256; [ "$b" -lt 16 ] && b=16; echo "$b $b"
+}
 P2P_BASE=30600; HTTP_BASE=31600
 api() { echo "http://127.0.0.1:$((HTTP_BASE + $1))"; }
 H() { curl -sf "$(api "$1")/v1/status" | python3 -I -c "import json,sys;print(json.load(sys.stdin)['height'])" 2>/dev/null || echo -1; }
@@ -48,17 +60,42 @@ cat >"$RES/config.json" <<EOF
  "wan_emulation":"application-layer (node --emulate-rtt-ms/--emulate-loss-pct): in-order one-way delay rtt/2 per frame; loss modeled as TCP retransmission stall max(200ms,2*rtt)",
  "topology":"full mesh, one TCP connection per pair (lower index dials), relay disabled","sender_policy":"ML-DSA-44","validator_policy":"vote ML-DSA-87; anchors SLH-DSA-SHA2-256f + SLH-DSA-SHAKE-256s",
  "storage":"each run starts from a golden copy of the funded setup chain and its data is deleted afterwards; storage growth is measured before deletion",
+ "memory":"nodes share NODE_MEM_MB=$NODE_MEM_MB (per node: --net-buffer-mb/--mempool-mb $(for v in $VALS; do printf 'v%s=%s ' "$v" "$(node_budget "$v" | tr ' ' /)"; done| sed 's/ $//')); watchdog RSS_LIMIT_MB=$RSS_LIMIT_MB",
  "git":"$(cd "$ROOT" && git rev-parse --short HEAD)","started":"$(date -u +%FT%TZ)"}
 EOF
 
 start_net() { # N rtt loss
-  local n=$1 rtt=$2 loss=$3
+  local n=$1 rtt=$2 loss=$3 nb mb
+  read -r nb mb <<<"$(node_budget "$n")"
   for i in $(seq 0 $((n-1))); do
     local d="$DN/v$i"; mkdir -p "$d/data"
     local pa=""; for j in $(seq 0 $((i-1))); do pa="$pa --peer 127.0.0.1:$((P2P_BASE + j))"; done
     nohup "$NODE" --genesis "$DN/genesis.json" --listen "127.0.0.1:$((P2P_BASE + i))" --http "127.0.0.1:$((HTTP_BASE + i))" \
-      --data "$d/data" --key "$d/key" $pa --no-relay --heartbeat-ms "${HB:-$HEARTBEAT_MS}" --emulate-rtt-ms "$rtt" --emulate-loss-pct "$loss" >>"$d/node.log" 2>&1 &
+      --data "$d/data" --key "$d/key" $pa --no-relay --heartbeat-ms "${HB:-$HEARTBEAT_MS}" --emulate-rtt-ms "$rtt" --emulate-loss-pct "$loss" \
+      --net-buffer-mb "$nb" --mempool-mb "$mb" >>"$d/node.log" 2>&1 &
     echo $! >"$d/pid"; disown $! 2>/dev/null || true
+  done
+}
+wait_up() { # N: every node answers /v1/status (was a fixed `sleep 6`, which raced node start-up at N>=16)
+  local n=$1 t
+  for t in $(seq 1 180); do
+    local ok=1 i; for i in $(seq 0 $((n-1))); do curl -sf -m 2 "$(api "$i")/v1/status" >/dev/null || { ok=0; break; }; done
+    [ $ok = 1 ] && { sleep 2; return 0; }; sleep 1
+  done
+  log "nodes not up after 180 s"; return 1
+}
+nodes_rss_mb() { # N: summed RSS of this network's nodes
+  local pids; pids=$(for i in $(seq 0 $(($1-1))); do cat "$DN/v$i/pid" 2>/dev/null; done | paste -sd, -)
+  { [ -n "$pids" ] && ps -o rss= -p "$pids" 2>/dev/null; true; } | awk '{s+=$1} END{print int(s/1024)}'
+}
+mem_guard() { # N marker: background; stops the nodes if RSS passes RSS_LIMIT_MB
+  local n=$1 m=$2 r
+  while sleep 5; do
+    r=$(nodes_rss_mb "$n")
+    if [ "$r" -gt "$RSS_LIMIT_MB" ]; then
+      echo "nodes RSS ${r} MB > RSS_LIMIT_MB=$RSS_LIMIT_MB at $(date +%T)" >"$m"
+      for i in $(seq 0 $((n-1))); do kill "$(cat "$DN/v$i/pid" 2>/dev/null)" 2>/dev/null || true; done; return
+    fi
   done
 }
 stop_net() {
@@ -77,7 +114,7 @@ setup_validators() { # N: fresh genesis (4) + stake transition to N equal-weight
   for i in 0 1 2 3; do "$PQN" keygen --validator --out "$DN/v$i/key" >/dev/null; done
   if [ "$n" -gt 4 ]; then for i in $(seq 4 $((n-1))); do "$PQN" keygen --suites 3 --out "$DN/v$i/key" >/dev/null; done; fi
   "$PQN" genesis --label "test-bench-v$n" --out "$DN/genesis.json" "$DN"/v{0,1,2,3}/key/identity.pub >/dev/null
-  HB=1000 start_net "$n" 0 0
+  HB=1000 start_net "$n" 0 0; wait_up "$n"
   local A; A=$(api 0)
   "$PQN" --node "$A" wait-height 2 --timeout-s 300 >/dev/null
   if [ "$n" -gt 4 ]; then
@@ -118,12 +155,17 @@ for N in $VALS; do
     TAG="v$N-rtt$RTT-loss$LOSS"
     for R in $RATES; do
       O="$RES/$TAG/rate$R"; [ -f "$O/summary.json" ] && continue
+      [ -f "$O/ABORTED-memory" ] && [ -z "${RETRY_ABORTED:-}" ] && { log "skip $TAG rate $R (ABORTED-memory; RETRY_ABORTED=1 to retry)"; continue; }
       guard_disk
       mkdir -p "$O"; log "-- $TAG rate $R TPS for $DUR s (fresh copy of the setup chain)"
-      restore_golden; start_net "$N" "$RTT" "$LOSS"; sleep 6
+      restore_golden; start_net "$N" "$RTT" "$LOSS"
+      if ! wait_up "$N"; then log "run failed (nodes did not start): $TAG rate $R"; stop_net; wipe_data; continue; fi
+      rm -f "$O/ABORTED-memory"; mem_guard "$N" "$O/ABORTED-memory" & GUARD=$!
       NODES=$(for i in 0 1 2 3; do printf '%s,' "$(api $i)"; done); NODES=${NODES%,}
       "$BIN/pqn-bench" l1 --nodes "$NODES" --accounts "$DN/accounts.secret" --rate "$R" --duration "$DUR" --out "$O" --seed "$((N*1000+RTT*10+LOSS+R))" \
         --label "$TAG rate $R" $(for i in $(seq 0 $((N-1))); do echo --pid "$DN/v$i/pid" --data "$DN/v$i/data"; done) --drain 90 >"$O.stdout" 2>>"$RES/run.log" || log "run failed (kept): $TAG rate $R"
+      kill "$GUARD" 2>/dev/null || true; wait "$GUARD" 2>/dev/null || true
+      [ -f "$O/ABORTED-memory" ] && { log "ABORTED by memory guard: $(cat "$O/ABORTED-memory")"; rm -f "$O/summary.json"; }
       stop_net
       for i in $(seq 0 $((N-1))); do du -sk "$DN/v$i/data"; done | awk '{s+=$1} END {print "{\"node_data_kb_total\":" s ",\"nodes\":" NR "}"}' >"$O/storage.json"
       wipe_data
@@ -135,7 +177,7 @@ done
 # L2 sweeps on the 4-validator network.
 DN="$PQN_DATA/devnet-bench-4"; NV=4
 if [ -f "$DN/ready" ]; then
-  restore_golden; start_net 4 0 0; sleep 6
+  restore_golden; start_net 4 0 0; wait_up 4
   for P in $L2; do
     O="$RES/l2/pairs$P"; [ -f "$O/summary.json" ] && continue
     mkdir -p "$O"; log "-- L2 $P channels x 200 updates"

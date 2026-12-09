@@ -117,10 +117,16 @@ async fn status(AxState(api): AxState<Api>) -> Response {
             "rss_kb": s.load.rss_kb,
             "events_queued": s.load.events_queued,
             "out_queued_bytes": s.load.out_queued_bytes,
+            "out_live_bytes": s.load.out_live_bytes,
+            "out_budget_bytes": s.load.out_budget_bytes,
             "out_dropped": s.load.out_dropped,
+            "in_dup_skipped": s.load.in_dup_skipped,
             "in_flight_kib": s.load.in_flight_kib,
             "future_msgs": s.load.future_msgs,
-            "round_blocks": s.load.round_blocks
+            "future_bytes": s.load.future_bytes,
+            "round_blocks": s.load.round_blocks,
+            "mempool_bytes": s.load.mempool_bytes,
+            "mempool_budget_bytes": s.load.mempool_budget_bytes
         },
         "display": {"name": "PureQoin", "ticker": "PQN", "supply": tvk::state::fmt_pqn(st.supply)},
         "time": st.time.to_string(),
