@@ -1,0 +1,52 @@
+
+[14:41:48] -- v32-rtt0-loss0 rate 500 TPS for 120 s (fresh copy of the setup chain)
+L1 load: rate 500/s for 120s over 3000 senders, 4 nodes, seed 32500
+   finalized TPS 13.08  p95 5692 ms  admitted 49144/60000  stable=False  data 109.1 MB/node
+
+[14:45:54] -- L2 1 channels x 200 updates
+channels: 1 pairs x 200 off-chain updates, deposit 1000000
+registering 2 accounts (<=16 per block)...
+funding round 1/1 done (2 payments)
+1 channels open (L1 finalized in 407.20725ms)
+L2: 200 conditional updates in 0.14s = 1405.5 updates/s aggregate; ack p50 0.7ms p95 1.2ms
+
+[14:45:58] -- L2 8 channels x 200 updates
+channels: 8 pairs x 200 off-chain updates, deposit 1000000
+registering 16 accounts (<=16 per block)...
+funding round 1/3 done (4 payments)
+funding round 2/3 done (8 payments)
+funding round 3/3 done (4 payments)
+8 channels open (L1 finalized in 840.548375ms)
+L2: 1600 conditional updates in 0.17s = 9393.4 updates/s aggregate; ack p50 0.8ms p95 1.3ms
+
+[14:46:09] -- L2 32 channels x 200 updates
+channels: 32 pairs x 200 off-chain updates, deposit 1000000
+registering 64 accounts (<=16 per block)...
+funding round 1/5 done (4 payments)
+funding round 2/5 done (8 payments)
+funding round 3/5 done (16 payments)
+funding round 4/5 done (32 payments)
+funding round 5/5 done (4 payments)
+32 channels open (L1 finalized in 923.175083ms)
+L2: 6400 conditional updates in 0.49s = 13171.7 updates/s aggregate; ack p50 1.8ms p95 4.4ms
+
+[14:46:26] -- L2 128 channels x 200 updates
+channels: 128 pairs x 200 off-chain updates, deposit 1000000
+registering 256 accounts (<=16 per block)...
+funding round 1/7 done (4 payments)
+funding round 2/7 done (8 payments)
+funding round 3/7 done (16 payments)
+funding round 4/7 done (32 payments)
+funding round 5/7 done (64 payments)
+funding round 6/7 done (128 payments)
+funding round 7/7 done (4 payments)
+128 channels open (L1 finalized in 1.406520459s)
+L2: 25600 conditional updates in 1.86s = 13771.1 updates/s aggregate; ack p50 1.6ms p95 12.7ms
+
+[14:46:56] -- L2 multi-hop routing
+registering 3 accounts (<=16 per block)...
+funding round 1/1 done (3 payments)
+hops: 2000 routed payments in 5.49s (364.4/s), p50 2.66 ms p95 3.64 ms
+waiting for chain time > 1796781427098 (dispute window)
+
+[14:57:17] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/memfix-check

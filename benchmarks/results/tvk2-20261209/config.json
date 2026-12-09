@@ -1,0 +1,6 @@
+{"run_id":"tvk2-20261209","protocol":"TVK/2","validators":"32","wan_profiles_rtt_ms_slash_loss_pct":"0/0 80/0","rates_tps":"100 500 1000","duration_s":600,"senders":3000,"l2_pairs":"1 8 32 128",
+ "pacing":"adaptive: >=500 ms after commit when a tx waits, heartbeat 30000 ms","block_tx_cap":4096,"anchor_ms":300000,
+ "wan_emulation":"application-layer (node --emulate-rtt-ms/--emulate-loss-pct): in-order one-way delay rtt/2 per frame; loss modeled as TCP retransmission stall max(200ms,2*rtt)",
+ "topology":"full mesh, one TCP connection per pair (lower index dials), relay disabled","sender_policy":"ML-DSA-44","validator_policy":"vote ML-DSA-87; anchors SLH-DSA-SHA2-256f + SLH-DSA-SHAKE-256s",
+ "storage":"each run starts from a golden copy of the funded setup chain and its data is deleted afterwards; storage growth is measured before deletion",
+ "git":"0ba1272","started":"2026-12-09T00:09:58Z"}

@@ -1,0 +1,49 @@
+[13:08:19] servers: pqn-v1 pqn-v2 pqn-v3 pqn-v4 (private 10.0.0.105 10.0.0.152 10.0.0.160 10.0.0.147)
+[13:08:23] validator keys (generated on the servers if missing)
+[13:08:30] starting nodes (fresh chain, heartbeat 1 s)
+[13:09:20] funding on pqn-v1: validators -> funder wallet -> 3000 sender accounts (secrets stay on the servers)
+registering 3000 accounts (<=16 per block)...
+funding round 1/12 done (1 payments)
+funding round 2/12 done (2 payments)
+funding round 3/12 done (4 payments)
+funding round 4/12 done (8 payments)
+funding round 5/12 done (16 payments)
+funding round 6/12 done (32 payments)
+funding round 7/12 done (64 payments)
+funding round 8/12 done (128 payments)
+funding round 9/12 done (256 payments)
+funding round 10/12 done (512 payments)
+funding round 11/12 done (1024 payments)
+funding round 12/12 done (953 payments)
+{"accounts":3000,"file":"/b/accounts.secret"}
+[13:14:09] saving the funded setup chain on every server
+netem off on enp0s6
+netem off on enp0s6
+netem off on enp0s6
+netem off on enp0s6
+[13:14:23] -- rtt 0 ms, 100 TPS (25 per server) for 300 s
+L1 load: rate 25/s for 300s over 750 senders, 1 nodes, seed 101
+L1 load: rate 25/s for 300s over 750 senders, 1 nodes, seed 100
+L1 load: rate 25/s for 300s over 750 senders, 1 nodes, seed 102
+L1 load: rate 25/s for 300s over 750 senders, 1 nodes, seed 103
+   finalized TPS 99.38  offer->final p50 1660 p95 2799 ms | chain p95 2684 ms | client lag p95 298 ms | CPU [59.4, 60.4, 62.1, 66.4] % | stable True
+   node memory max [100, 107, 120, 116] MB | restarts [0, 0, 0, 0] | dropped frames [0, 0, 0, 0]
+[13:20:18] -- rtt 0 ms, 150 TPS (37 per server) for 300 s
+L1 load: rate 37/s for 300s over 750 senders, 1 nodes, seed 150
+L1 load: rate 37/s for 300s over 750 senders, 1 nodes, seed 151
+L1 load: rate 37/s for 300s over 750 senders, 1 nodes, seed 152
+L1 load: rate 37/s for 300s over 750 senders, 1 nodes, seed 153
+   finalized TPS 147.04  offer->final p50 2011 p95 3554 ms | chain p95 3297 ms | client lag p95 547 ms | CPU [68.2, 69.6, 72.0, 78.7] % | stable True
+   node memory max [153, 146, 145, 152] MB | restarts [0, 0, 0, 0] | dropped frames [0, 0, 0, 0]
+[13:26:15] -- rtt 0 ms, 200 TPS (50 per server) for 300 s
+L1 load: rate 50/s for 300s over 750 senders, 1 nodes, seed 200
+L1 load: rate 50/s for 300s over L1 load: rate 750 senders, 1 nodes, seed 201
+50/s for 300s over 750 senders, 1 nodes, seed 202
+L1 load: rate 50/s for 300s over 750 senders, 1 nodes, seed 203
+   finalized TPS 191.94  offer->final p50 3367 p95 7992 ms | chain p95 7175 ms | client lag p95 2318 ms | CPU [77.6, 78.9, 84.1, 90.9] % | stable False
+   node memory max [306, 280, 325, 396] MB | restarts [0, 0, 0, 0] | dropped frames [0, 0, 0, 0]
+[13:33:58] -- rtt 0 ms, 300 TPS (75 per server) for 300 s
+L1 load: rate 75/s for 300s over 750 senders, 1 nodes, seed 300
+L1 load: rate 75/s for 300s over 750 senders, 1 nodes, seed 301
+L1 load: rate 75/s for 300s over 750 senders, 1 nodes, seed 302
+L1 load: rate 75/s for 300s over 750 senders, 1 nodes, seed 303

@@ -1,0 +1,73 @@
+{
+  "backlog": {
+    "final_mempool": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mempool_slope_last5min_tx_per_s": -0.2109277596690404
+  },
+  "blocks": {
+    "count": 595,
+    "interval_ms_p50": 1011.0,
+    "interval_ms_p95": 1030.0,
+    "max_txs": 537,
+    "mean_block_bytes": 2541208.443697479
+  },
+  "counts": {
+    "admitted_202": 300000,
+    "finalized": 300000,
+    "finalized_within_5s": 300000,
+    "offered": 300000,
+    "rejected_by_code": {}
+  },
+  "drain_s": 90,
+  "duration_s": 600,
+  "hardware": {
+    "cpu": "Apple M4 Max",
+    "energy": "UNMEASURED: no wall meter; see benchmarks/ENERGY.md model",
+    "mem_bytes": "38654705664",
+    "ncpu": "14",
+    "node_count_physical": 1,
+    "note": "all validator processes on ONE physical machine (virtual nodes, not independent operators)",
+    "openssl": "OpenSSL 3.6.4 25 Aug 2026",
+    "os": "Darwin 25.5.0 arm64",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "kind": "L1 finalized payments",
+  "label": "v4-rtt80-loss0 rate 500",
+  "latency_ms_offer_to_final": {
+    "p50": 1000.0,
+    "p95": 1455.0,
+    "p99": 1505.0,
+    "samples": 300000
+  },
+  "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite ML-DSA-44 sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC",
+  "network_bytes_all_nodes": {
+    "in": 27835140182,
+    "out": 27833466696
+  },
+  "rate_offered_tps": 500.0,
+  "resources": {
+    "cpu_pct_sum_max": 336.9,
+    "cpu_pct_sum_mean": 128.18666666666667,
+    "rss_bytes_sum_max": 2092711936
+  },
+  "seed": 5300,
+  "senders": 3000,
+  "stable_load_criterion": {
+    "backlog_non_increasing": true,
+    "ge_99pct_finalized": true,
+    "p95_lt_5s": true,
+    "pass": true
+  },
+  "storage_growth_bytes": 4027333432,
+  "submit_nodes": 4,
+  "threads": 12,
+  "tps": {
+    "admitted": 499.99500004999953,
+    "finalized_in_window": 499.28834044992885,
+    "offered": 499.99500004999953
+  }
+}

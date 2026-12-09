@@ -1,0 +1,401 @@
+
+[09:01:28] == setting up 4-validator network
+
+[09:01:31] bonding 1 PQN on all 4 validators (equal weights)
+PENDING  c59d863196c1957120541b6c50757cf930b08e994cc98a804e5dd5384e478de7c404de4d90824600e980c762ca64d23ea972134df783623365824100f8437b9b372c1cbce2194a90ca3895d0f15c4c814faa9b40f92ed56222b1ae53fcfc2dccbae40bd2fed67a1e422120971d05aa47a9cb27f3b6f50796f4100f6773d803d1 (admitted to mempool — not final)
+PENDING  fe491bdad9b66f5dbf8fa539c467f5c6aa9acc498093188ee008c6c026d9db4a5571463266b34d033dc638e67588794111834a76bf04972d3c53d7e6a1f5c62209d9bb0c91bad185f67923fe248ca020472740432250398b2c998318ec99f4b29dcfe7feda7f1030e6a38df5e19cc624d58f1be1579a7bf9f5e2dc421f974819 (admitted to mempool — not final)
+PENDING  71ae17dbd276c77c86954d3f10ad1a297458b03c664926cadacf25d928f206f3db760e3f416a1d1f853b372314ea5c22cd163b6e07004cbed73304ae17949ef049f222bff0e86ece445d6b43e019e725ba2079ab9c18a6b49cc1f061c41f92c3dd2741505571d392d9b1a7b6addfc73521d0710a557688c35db3fb62b45e6855 (admitted to mempool — not final)
+PENDING  5ce9d4af53290742b6db80d800ea217dc6bcde4f99572cd844ed3cd0bdfe9fd4c37eecf245f120caab92906b63840d4910f1cc88318944a5220836a353cd96c1dc73d4637579dff6c84bb1663b769eb6832f67268227afc79408c28d2fb7f66a09313f94e5513a742f53576c2ef2430b5e10e7ed515645aad417c73abd02fc83 (admitted to mempool — not final)
+
+[09:01:39] waiting for epoch boundary 20
+
+[09:01:50] active set now: 4 stake
+
+[09:01:50] creating 3000 funded ML-DSA-44 sender accounts (secrets stay in /Users/martin/.pureqoin-data/devnet-bench-4)
+188M	/Users/martin/.pureqoin-data/devnet-bench-4/golden
+
+[09:03:52] -- v4-rtt0-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.94  p95 1047 ms  admitted 60000/60000  stable=True  data 265.8 MB/node
+
+[09:14:03] -- v4-rtt0-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 499.05  p95 1114 ms  admitted 300000/300000  stable=True  data 1018.8 MB/node
+
+[09:24:14] -- v4-rtt0-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 998.51  p95 1542 ms  admitted 600000/600000  stable=False  data 1973.8 MB/node
+
+[09:34:26] -- v4-rtt20-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.95  p95 1021 ms  admitted 60000/60000  stable=True  data 265.8 MB/node
+
+[09:44:36] -- v4-rtt20-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 499.12  p95 1216 ms  admitted 300000/300000  stable=True  data 1019.8 MB/node
+
+[09:54:48] -- v4-rtt20-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 997.54  p95 1683 ms  admitted 600000/600000  stable=False  data 1973.8 MB/node
+
+[10:05:00] -- v4-rtt80-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.90  p95 1248 ms  admitted 60000/60000  stable=True  data 248.8 MB/node
+
+[10:15:11] -- v4-rtt80-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 499.29  p95 1455 ms  admitted 300000/300000  stable=True  data 1019.8 MB/node
+
+[10:25:22] -- v4-rtt80-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 998.27  p95 2070 ms  admitted 600000/600000  stable=False  data 1976.8 MB/node
+
+[10:35:33] -- v4-rtt150-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.80  p95 1507 ms  admitted 60000/60000  stable=True  data 249.1 MB/node
+
+[10:45:44] -- v4-rtt150-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 498.85  p95 1730 ms  admitted 300000/300000  stable=True  data 1020.8 MB/node
+
+[10:55:56] -- v4-rtt150-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 996.85  p95 2509 ms  admitted 600000/600000  stable=False  data 1976.6 MB/node
+
+[11:06:09] -- v4-rtt20-loss1 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.83  p95 1052 ms  admitted 60000/60000  stable=True  data 265.6 MB/node
+
+[11:16:20] -- v4-rtt20-loss1 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 498.77  p95 1491 ms  admitted 300000/300000  stable=True  data 1020.8 MB/node
+
+[11:26:30] -- v4-rtt20-loss1 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 995.24  p95 4266 ms  admitted 600000/600000  stable=False  data 1985.9 MB/node
+
+[11:36:49] -- L2 1 channels x 200 updates
+
+[11:36:53] -- L2 8 channels x 200 updates
+
+[11:37:03] -- L2 32 channels x 200 updates
+
+[11:37:21] -- L2 128 channels x 200 updates
+
+[11:37:51] -- L2 multi-hop routing
+# Benchmark report `tvk2-20261209`
+
+All validator processes ran on ONE machine (virtual nodes). WAN = application-layer emulation. Energy unmeasured.
+
+## L1 (finalized payments)
+
+| validators | RTT ms | loss % | offered TPS | finalized TPS | admitted/offered | p50 ms | p95 ms | p99 ms | block interval p50 ms | backlog slope tx/s | stable |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| 4 | 0 | 0 | 100 | 99.94 | 60000/60000 | 678 | 1047 | 1099 | 736 | 0.00 | yes |
+| 4 | 0 | 0 | 500 | 499.05 | 300000/300000 | 733 | 1114 | 1150 | 847 | 0.00 | yes |
+| 4 | 0 | 0 | 1000 | 998.51 | 600000/600000 | 1023 | 1542 | 1650 | 1091 | 0.36 | no |
+| 4 | 20 | 0 | 100 | 99.95 | 60000/60000 | 671 | 1021 | 1057 | 777 | -0.00 | yes |
+| 4 | 20 | 0 | 500 | 499.12 | 300000/300000 | 812 | 1216 | 1255 | 899 | -0.02 | yes |
+| 4 | 20 | 0 | 1000 | 997.54 | 600000/600000 | 1137 | 1683 | 1809 | 1158 | 0.46 | no |
+| 4 | 20 | 1 | 100 | 99.83 | 60000/60000 | 695 | 1052 | 1162 | 780 | -0.00 | yes |
+| 4 | 20 | 1 | 500 | 498.77 | 300000/300000 | 968 | 1491 | 1682 | 953 | -0.18 | yes |
+| 4 | 20 | 1 | 1000 | 995.24 | 600000/600000 | 2236 | 4266 | 5450 | 1623 | 0.27 | no |
+| 4 | 80 | 0 | 100 | 99.9 | 60000/60000 | 853 | 1248 | 1297 | 874 | 0.01 | yes |
+| 4 | 80 | 0 | 500 | 499.29 | 300000/300000 | 1000 | 1455 | 1505 | 1011 | -0.21 | yes |
+| 4 | 80 | 0 | 1000 | 998.27 | 600000/600000 | 1416 | 2070 | 2191 | 1378 | 0.16 | no |
+| 4 | 150 | 0 | 100 | 99.8 | 60000/60000 | 1054 | 1507 | 1561 | 997 | -0.04 | yes |
+| 4 | 150 | 0 | 500 | 498.85 | 300000/300000 | 1215 | 1730 | 1793 | 1140 | -0.03 | yes |
+| 4 | 150 | 0 | 1000 | 996.85 | 600000/600000 | 1719 | 2509 | 2684 | 1553 | 0.45 | no |
+
+## L2 (bilateral channels — CONDITIONAL updates, not L1 finality)
+
+| channels | updates | aggregate updates/s | ack p50 ms | ack p95 ms | ack p99 ms |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 200 | 1302.7 | 0.7 | 1.2 | 1.5 |
+| 8 | 1600 | 9300.3 | 0.8 | 1.5 | 1.9 |
+| 32 | 6400 | 12882.4 | 1.9 | 3.9 | 5.8 |
+| 128 | 25600 | 13816.5 | 1.5 | 10.2 | 168.2 |
+
+[11:48:11] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209
+PHASE v4 EXIT 0
+
+[11:48:11] == setting up 8-validator network
+
+[11:48:15] stake transition setup: 4 extra validators register, get funded, declare validator keys
+PENDING  07dbf8fcd40d8da582c3ea03542f311880a7441a98b4db5fe984208d1961fb22396f80f70a69792e36450189453990d54731817cf46b02c1202abe63a74a6c047355b80e014c21c8dda3676c3e9110223525f30418a3ed03af898741f3ee57508b749f71a0a01ec305e0eca0ad1b302b4ee7c87b2711bff2abcecf5826d334b8 (admitted to mempool — not final)
+PENDING  44da8ee371a29ca218324cb1b38669324eea2ec60bcc186086df45404b9d7e6377a401f1007a97f024f947efbc3a2ddf6336aae5f3729bc7d512dd3fe67c16a5a08ac42b4dafec0b71424f1d03d5e181cf823ec5d0b28fce2ce50587e592ab94e4e5929713ced3413daaac67a1b086b2df9e2f0ba69eb7638902ee3a047c9c00 (admitted to mempool — not final)
+PENDING  d8060da757ccaf8e640d03877e8085c60400704f02ea5d9bb198f957b1672194fa2bdd0d19849721368397280579a6f12a18275110fc6ea21eb8676a92d4d9ea143e6c6db1c17747e596596ad57abaee4c19832b01c1120b7649a8b1d4eb57afbd31803bcddbc2303c017385d5dea3a6d3d6608dbfcf2b9b0487ca36a7ea33ad (admitted to mempool — not final)
+PENDING  fe3e4c1a9897fe7a4814d48699e10ca4f9f1d2fe9aebe84be6af68b550f5d4395d7db80bcc2b7c0da7b4a2dfaea33a3b063e615814e7d6e8d3c149468a89c724e9faaca7534ff094d9ac7d6007f4f3849603f8b2f799ef50e47d54efcd769b7c968e7dc64c5b2cf963b31665bbb75bd1302345527fd51d4983ed46bc404700ab (admitted to mempool — not final)
+PENDING  f1acaedd7cccb3de6968527e381b66fef2a34446e22434573fc72ee248b1df13c200339990e788cac9e9329b86f250788947844a3997c7549bb04399971b683f1c96c47d6ec8b333ac4ac410e44da4b5669cfcfd052c5deab69937ddbe645da69b470d3cf7813cd272b37dc30c67904d30a8bd082e31e4949f560d800533b915 (admitted to mempool — not final)
+PENDING  14d3889f15b55eec2b9713cebb6f0904be397d7b72b9ec263149255393b1e56b469bfd111277d8d8a499e60d8100f8ce901d28d46ad38f530527a24e3bfa1902da2b5a0b51686c1b35da1547d5f7a02c0135e3f960951f9e6d4d72e0d49a78c3ee4b4beb782fa63c7c67c590042a1d234f436e2cf83b38fd4a29423dcac0626c (admitted to mempool — not final)
+PENDING  18d61ef1d95477fbe0b1ba065d1e8a307d5dc7c21577bac8a0bc84a184a4c32b90018298376da7ed1622e32636dbfec7547f8498e222faa99a0c4d431684bad48eac6624c59c119ae575d30a5be5a048e81c345506c47310c768a025841b00ea184b7da9fc026bf98134c948dfeb37952e33c23992e04529d4227efd5cadab3a (admitted to mempool — not final)
+PENDING  59658b9916bd4b9a66c685343f00ebbc56acf5227e90cc269fc2b6bd6b6d488a33e53111cb0afef286ba55c792bd623128c5521c32feea794687db2b99a926a0485fdb48045b435760612312e66897cbc3812cc33dce2a9736d60d91d8e6f84dadd8c1fe4f99c9deb2bff09fc7df3e56465460e48416e57d374c14ed1651a7cc (admitted to mempool — not final)
+
+[11:48:26] bonding 1 PQN on all 8 validators (equal weights)
+PENDING  005d62b4484ac831b7c5d76c6f93847b8be26f4a7b36259c321744692f149790a1c588d528db9af57102b74e5c8f15c4bee8e3229347b8c9c9d7cb0e3d0bb73bc64491b638185becad98c71f63142e40e1938daec9b38d002d41dfb6219bc39c3c8c5da22c7066d29e1c8eaa3bb7195562db161bfd6567ac63f8c8af4d5d1e88 (admitted to mempool — not final)
+PENDING  ddc8f26bca8710d756723267ef4ddf269edd08680693bf9b13e9673786d2e6ba55609853697268bb5cd9f6e8db0155defd0a86c9bedaeb1a7ab3bd5b95a1cf0a113d211386010482f238a65dffac1af57a30fc7598f7bea7c42c5b59b16b07cb84da6cc92cad6aad18f390a8077e7b51f6e0ae56230b7b78b15c04a166a106f9 (admitted to mempool — not final)
+PENDING  387d199b27ed99c3aed94694bead8fbca2ab7e11851796062d571bcee5481cd1fd00302a20114d0694fdf6c88af522b90b5c05ae40281fc47d8c6588a0bcc13fbf7b09598630eefa21ba8e50894ee41d8589851142323ef528821310343f319085f226aa27a21d7f5b8d2b2cd648ffcb61d1362d6a6d84ab7aa8905056deb941 (admitted to mempool — not final)
+PENDING  c3c8894000ddb3b69a044cc0faacb8f9bfea9e5789a84657f2378d86822345c217fea1b5ae7cd1cb375be3bbcee0cc4db9661099e2723a41906c0f4bbbeabf8c6b84706530d2129e9cf02178038b32ec7945cf75211122da6233994a3ff3481be7b825e80c752c0b97b61807fe65b82f64c41dae20ea20134f731b47da6fb53a (admitted to mempool — not final)
+PENDING  c98924eab4c9a82ed8a62343899c957cacd0da34f0c50d070b4a1e74a4498b1a03a9c91693ac7ae71d4cc1850b5764eca76039cb9e43d495d105b4bb3af2907fd9584fdc2f8979e59aded3454292a7fa5d89eb686dae1a67cbd39f8d7f7b806f227d35ef3365c630de02b85abc7b1e9fc55f8e77822b4142000413cb82928bc4 (admitted to mempool — not final)
+PENDING  4b896ffe597bae1b370020ab9162ec87e6c65d73b951aed2ab3c93649bcdc90c808a071ec0b7b187d0b57f760a4458c2d8feefea7d3a936e99606a9d3a6b61074ff8aef8bfd0bbd687129d7635e67667e7c6d6b6d00ed9f8643f19759ebba238ff52e0f6242a837b9be3f6a8adc26451cf6e8344a66393213aa6840a6b69c2eb (admitted to mempool — not final)
+PENDING  1583a842e056124e64a9b72b9785ce2e15b6e0f5b3111f8399e5993420133d8c6376b8195b995d9056d51228feca37f8140427472020c80fb35f617931d9c8d8f35e9cac8d78c83d82deddceee533febb9c4f83e372dd60fe5c67e0f4293def7afd4af5ec8e188573b0b5b43d86575c4b850770251374cb9a4314c17adf97606 (admitted to mempool — not final)
+PENDING  7f48675d50b444fc2f85473c370e86e143b9f0cfee57f7d9d9c64b06e80a7adbecce375cf2a9971eb0dff062caece3d150fe4b5a667286012908bc09c018a5d6e0bc018f98132a4bf4c4798460845e6914a597d68d62ce08c86e0e7512156e325300b72b79cf5d757b09f20b657bd539dc43da24e55dc0b61b081bdd35d735f0 (admitted to mempool — not final)
+
+[11:48:29] waiting for epoch boundary 40
+
+[11:48:49] active set now: 8 stake
+
+[11:48:49] creating 3000 funded ML-DSA-44 sender accounts (secrets stay in /Users/martin/.pureqoin-data/devnet-bench-8)
+406M	/Users/martin/.pureqoin-data/devnet-bench-8/golden
+
+[11:51:32] -- v8-rtt0-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.85  p95 959 ms  admitted 60000/60000  stable=True  data 282.4 MB/node
+
+[12:01:43] -- v8-rtt0-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 499.32  p95 1214 ms  admitted 300000/300000  stable=True  data 1036.5 MB/node
+
+[12:11:55] -- v8-rtt0-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 997.98  p95 2052 ms  admitted 600000/600000  stable=False  data 2001.2 MB/node
+
+[12:22:07] -- v8-rtt80-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.92  p95 1260 ms  admitted 60000/60000  stable=True  data 265.5 MB/node
+
+[12:32:18] -- v8-rtt80-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 498.78  p95 1554 ms  admitted 300000/300000  stable=False  data 1037.3 MB/node
+
+[12:42:30] -- v8-rtt80-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 997.04  p95 2782 ms  admitted 600000/600000  stable=False  data 1979.3 MB/node
+
+[12:52:42] == setting up 16-validator network
+
+[12:52:45] stake transition setup: 12 extra validators register, get funded, declare validator keys
+PENDING  4c159eb1191822a3849b21b03ecd8c668ceacba0c047b0a57ba74efcea0c86d722f724aaf3f069bc02e08432fe6657602073918c597ae83aab560dbf8969afb99b5249242eb7f02928101c9ffc9ae5e7b3b4f94245cb3bf95e3bab3e8d05bef12ba723ab2bc6ff80519127ed382ceeb2220fcb6d18492596eeab36e993b80cb1 (admitted to mempool — not final)
+PENDING  e86911bbce0b564316213f2f7dd457b00a58eefb593d24ac7fc12c839f1b017b5609fdc654e2f804c844506192df2e37580c48fe3d1fd663d6539448188a2a094a32d75535e7f9ba4d512a3c263e66449308bbaf1e7f3d7f3215a8f7158bd16be9e3b011039768f1340510c09d866febf374e1b529cdbabccd1e05be4b681431 (admitted to mempool — not final)
+PENDING  7abeced5f2c0de185d139c32b5518ec7eb2410fca69cf087f46fbc718a837e869a800844ca7b628f0ee40426bf5e1e148f8f625b8c8eb4fbc651f67a77e82ee3347883f1b3ed39299cc269ef449abde6cb21a4faf38a7f2ae045222bc1663f0b72c14a3b0ab4d8f1176b29ebebe9327187e0040190439ccfdbbec388fbb5f25b (admitted to mempool — not final)
+PENDING  1eb4a3f54dd20f81b6b5d4bd11cc060c714b27ae174cf32410075471312531a7847dc48905eb8a70976dc71decd87a882cb19ce92004259ecd410ffe416ef041997fc214fe34cabf233da0408e2742d76b51459e70859b0f0819f1f2edb4488c1a4f641b1e0679d229b99710e5f5d603eb3b69ddffc8344f4eb2e7ad70662335 (admitted to mempool — not final)
+PENDING  1b27dd588b1453b5f19582cb12155aaf13872f84323cfb1dbacaeffdd36950734d94a673fe0701dc3843c54d3bb1647592d318717e7664dfd8f1021b03c11210adc7b714e1ac596b0122ef6962e4c0f0a88fed86ce138b86ada302b1f48c0221aad3c10f1fa9da51b6e16fdad3367019bd0a21630271dcfdafe74d73985c5131 (admitted to mempool — not final)
+PENDING  1c8ed0286fbd1a0d0f0c3ddcf27a2d35147a7e07f92a965b0bcbc0f914987cd79191d043828c31d7d03a00a7b4594c06484606c4078722adbc270b41917b4fffe0ac9ae0491a2b95694a0bcbe0a621411a32e59ff26c975ffa1d10fea7a4feb8ba3a81b756ff21a4bb26890bb70aabebb4d3b5c18181d25cd41cd7eaddf14733 (admitted to mempool — not final)
+PENDING  1beec12e3589eef86f3e3f7d882821a4e79a72daf16c73937af0fdfbafba82ef2d3db02ba9d3e101f7775c0e4217ad0a77f21d0678484a9609cf439f531eb7bc6baebc4e8f58e136b8e5a0f1e9bd56b2c7224f52c1246ae7abf03de5ead5717b6db528f35f99fc8d024fe5795887738fcbc44280b4dafc9c4b1452ec38226fa2 (admitted to mempool — not final)
+PENDING  825e99c8214e0c5e6f5f1b3ec2fc82baed48042ff604ea5b84e97a66ae9a2b4be5151a989ff44b62ae57b456ed793b174e0604d05315fd73a56af7909c4e443d7f097c79c7c26b46a968f7f9f3cfc51a6db4295cf2c308a140fe71ef8c4e04cba2b9e61cfced94453995a73c1c3ec5a3547e256a55ae684b93b88f7829c6bca3 (admitted to mempool — not final)
+PENDING  048e35d16ab455cf09cf3da89409d545b5e92e6ededc2a6a277c13dafd28468e09aed9b62a82daf11ff6bcf686a60d5d27a692f8e0b09ef71f6b7080838339fee9ec188f164c981a6bccb67a15f758f3f3cd3a8f616d30e56d16e9e469457ff066b6208b1cac69e2068a8b6e9eed9a22ad29b4f19e57d21b767eb8562a16c186 (admitted to mempool — not final)
+PENDING  1467aaab1de98c1ab1106844db935a61470c7ed0f1ac2c5f6b0f14b1f06f974e860a58905e7dc554d700a330dbe944649ae494c387d68b3a6a90b16cb821e898e24562cdd5f290bc5a6ee50b1c08ed47acab0b6dde67a9bcc6e29fa4938e466cc652feff569f17cf18f5dac5db0f9512c4b27c049c9abbdd1734383d37026583 (admitted to mempool — not final)
+PENDING  744e4fb7ef6be91037f3a1a2178fdc02f8b894dcb9ed15053eee1f01416a4878cf4d00cebfe125402f7ccca11b600c37224f38fadf9940b922a4a655e2d1c71438e46350f94730cb27df51dc93d537179170c5c8652bcea4c01a665ca555d7eba465e48656844aec92b21628fa2d592d2fb22195df0e6273d5ef5af60dfad292 (admitted to mempool — not final)
+PENDING  5e7bfe47720ebd42bfe48fc6b283bad6f6d5702be71b26bf1e99941eb650622b0bfda063a4e5898b9851f66bdb677a261028eb0caf035e812b3b07a1f6127d4bb00bf7239630ef06be6bc578148a63d95079b2eea2c28082672e19eca7a051fa1589dd250c1e69fa5f3f1b7c5ef041aafacfc04d738bc7937ee9b3dc18b81291 (admitted to mempool — not final)
+PENDING  e5f60c802aaaf47f678dc818bce02349f01d18cf787dbdb89af1ec2b039108243fdace0a54fe4965fad334edd45c0951b9df59741d0a3112f8ba40635d8514c573261f56e3bfc6f3e6ae304e3661529f9564da0c0a562e83c11dfb37b2c0846dd44247f4050d84f76ae8958a2ac10eaa55b97894a35a94cf63d912248c04a62d (admitted to mempool — not final)
+PENDING  8590a6cdd2948c9f6296997b9140c3f1f113663d0fa93f53a3415d38bd97e7c57c955cd350bb37f73c29ec4b730eef83ce3d5e612740f067e756328a710d6de40005e31c43a90a53a9230a8b2c0ea8aec038178c6a221a4f50f27f2f7c6f217b33467ca283a17c0e884f2d8221b243ffc689b739da6d41407c71d6e47b5c552d (admitted to mempool — not final)
+PENDING  611d9eaef96c5959a0155e4b8553dc25b144b76e34ffdede398cab1d2528b1144192047de1e5a73b79482567dbf7f0622ecae07178b4070ce7f5eba4cf15b74de75ecc8952dfa702ea40ee26a80aaa328cd2a00ab11a4a521338229bcc3ad339638e75ed2380b1d16e96ba665bcccee83b6aca9fc043e6e138240007674fd0c7 (admitted to mempool — not final)
+PENDING  e348954d00ddf958894deb6e29aed987ba3dda86f57c2685f570f7e04a89111dc7594312e613174dd032ff2519fd6cc9351b8dab2700c66cc316469d0e16452888ddfb19b6a303449704acc271ef84a2e4ac6c1a50b8e842faeec735ea20e5f2ec555277151ed501e3261701dcaafcc3f03ec7b392dd7728bee4bcfd57b2710d (admitted to mempool — not final)
+PENDING  d0effd77cc35ffbcbfa54e93a64c656a0c68740d521e2d7d94d22278ba5733dab0dfe878c8d0bd3f0a9b67eb3f24bfae24a8b3870a695a83eeebf8c2f06f8305eb9b4a7afe7d25437c3833ffd527cb5e0cef4a750858a2d36a651c16820aba3dc91a66567524f0291390c65150eb3331869019071a532b7e3215a3cf640d681a (admitted to mempool — not final)
+PENDING  aae83f69e123768722d3b9fb9bbbf8a24790b36f4a7a9bb1210b9afd4f934f8bdb8e08138e39be857efebec1c3864e4ce8e2bc4773aeb4ef611e33b0dfe62dde5e3c480716638413c0e11304f0853c98911462cabdedefcfdf5d9592ad1c1f6f20c7125ade6388d23225db5d6400403ce092326d9ec74c26ebeea8c1cc0e3923 (admitted to mempool — not final)
+PENDING  d950a857ee7923f414cd60a461f66661cc32a66487978f12028f6565cddd11a93bf578f6037eb1d27fefc1500e6eaca1df9bf016e6105a32c03ba74ade5eab2596649b0adb159b9b953876a82f046224470c96821c540b490ff4e6af6a3f5f056eae9c01116a3f081fb6167ea8f413f8f6d1e343d2bb3d078dd25025c7292d20 (admitted to mempool — not final)
+PENDING  a789a9d5c729790e56a6c587c452953e8bf5f4ac1ac2ba5b601a78b28d827e6acc1563b6d6c999ff27ed18ac36f2e557fc069784836cbcce14d96d76e2e90583022b6758c00e512e001d045ab146f8c8b31ee1324d58570bc8cd61a57bfccb0b4b9a6a719b6ad26547e46c33c73fe1bb2d44e62c92efe092bb20a08c70eeb1da (admitted to mempool — not final)
+PENDING  58fe4656cd474cef6852cd78703a226c0fa068da471c38f5dfd2a3b785e9c39076e3a4c2386af896d4b13bca283dd2f9b93b37938edbdbaa864021426eb980ea68f3261ab662560dddc31841aa9a2b3e93560900fed733f6db977c78cc181738f8cca1b7b6887577008ba3403552fbd4bcd99c8e1463e6f3c8521e6b65c154ac (admitted to mempool — not final)
+PENDING  ebe2a40989b509b39dd275fdc26c0445935754a991e4dfc0062e5884e5007edcfdd86ccc507076d4c0e2f85b30c3167b888bf929475fa1c7180f0b9114718a0fe768a4c8114a0b445968d8912ffa0fd994e7fc4076834dc6deb700e2628ca7e051a413d1f0bb466b71339c50ce736f0ee848ad3c7597fbd9a1ef9c671d9a797d (admitted to mempool — not final)
+PENDING  e28fa4939681aedd26e9fdb70b13ed439aa05a41a2bcaa6569c93e11a74669a1ba194855d2f99a0ac4ea98fce74cd6d893fd17f58374532c92ac7164d135a398e00d77479262549b3557d266cc3beb924b89fde3d4416453e822435c100437cf73807a206735b737e340a1b8c3c82a37365077eabdeac31fc07caed99d3b273a (admitted to mempool — not final)
+PENDING  e150fdf7a76b310a4c591ccd01f59cff8b475763520b69599d79e7cb850867379d628b38967197064e1cb6b50991f264d2d2bc3857a1931ef8a79e67a93f526cd50a91296ef79237d3e362d9f0cc096b816148f5401d16aada16e07790b24a7fc5b487327c8f3ad833706861655c1e60bf7c7b4aa3ffc73578c4fa11ed2a516e (admitted to mempool — not final)
+
+[12:53:12] bonding 1 PQN on all 16 validators (equal weights)
+PENDING  05a6c4ff16df614eedd9b47b956c2c1178cef791b7ba375d50b5bf407c556a81fad7e1da5cf9fe690856fe663cc568cac908b5a827679fd234cdc030f5816cb72b077842b3e1057ce511e82adc8a92f504050edb74425687fd3bac3189789b967a4d24e647374be6f5e2a8a21676860328538baf4410e2ed84fd2589d929644c (admitted to mempool — not final)
+PENDING  cec2fd7b4aa769aeb564f0b29cb8c07195f01ebebb1ec19420d34e67777ed2ecebf1fdea31741082e6ea7dfe6fdb32b575c33c8b7c990231eb83c9c22a6ac87894af2346a8ccb33e217b63545cad4ee9f45523b72fe19650f907ac5f46493b78a65e945561c57d2db73bfcea6b632a9ed604522324b64a99c4960d499e9ba204 (admitted to mempool — not final)
+PENDING  d6df0e41b83f6800dc5087f3964c6196929fa28536d1a5ecf2b80141c354ed33966ff8241848ccad58690bef3dcbf96688ee400eaed519402f8ca6bc6e1885e5f7758d720e292f0e4deddb82b55756c41e96c873692ed2a84ca48174b7c5917fc038ef0da4c638c4a94497e870a627b696f01ef849c46fab7cced638b176290b (admitted to mempool — not final)
+PENDING  85ea5a9e90e3e0eb738be0a516860735a89da3cb39a8858f7f3c50d3fef21a899be5f45489c4081a1b7b4325f7bb1ce9719400a10f1301facc984bd02b1fc3060f8c3c834d84ac2d1bf9d46351cfa984328bca70f1ac474b7ae5f7c40893aa5785d01868fc508f9568707707045d844ddb4bd56d27aa8d81cc5cc386bbb150ef (admitted to mempool — not final)
+PENDING  7b821eb3f9c7b1e07b2ef7cff8264c8c21a5487bfd166df72ec01e52ad8f131ec0b379840b01075a9afbeaadcb39ac7c27889fe470228d9bf656256f79ec0438d801228854d269f5d107ead715d94f1abc0db23bbcc8a423a4e198ddf6e6111d749c5efa765fb05bf5b1f411a7b95d2161e2af6bb897a649166ba831c42eb8bd (admitted to mempool — not final)
+PENDING  0e112436039fa4ecb587d4d0ffa46eb9e03b6d695ce0c0c3b9e753ee600ce4d978842f6d0c8741baf4db83315d0064f7ee0828715f63d8edf58ca008108ef000fa771bd18a45c1be6a8934a0f2e2c7d79baa376e6cca4b490c7d230350524ff0461bdf32b4cfc2c86ba64fefb3081046aa636cd5b14481e722e1a2228f58391f (admitted to mempool — not final)
+PENDING  89e535cd16fd0585e9d5d4586a06e003a2dd885b4c94c50ef6203620e9cd374c525b5336270bbd74aefd9ac10251df24329dadd9f3454942e061668e913cb8ed4bc419b75771f4d94885d6215bbf610c47c7f95319458c18147e9853d757a7e5ee91609ff74427653618751abd00a5bb1e592a679cf6521eef06113414d37089 (admitted to mempool — not final)
+PENDING  2beb259af8723d198e522f39774f5d749dacf3e8f94e2d7f9305eed19f31a128f0b4db96f5d1d88016221c17c75b38436dff14ad646f2ae0510823dbe226f51a51bbcc2fa9a2a8057d3b16b584f2379793bdd6976657283aa414d6c3729fa4def57a2a8fa041c9f547fbc2fe750362ba690afed79e45843b9815768fd9413287 (admitted to mempool — not final)
+PENDING  7be228d08759d1bc83a89a281904c72cea3d889311eb56b6fe10c200c7cea7e3c2b284ae8f1af282db91cd4775206d97c8f92bf808c379230bd99860475a5fa83476c70de9035c898d17411aece264fab50d1680016f65b396940a6de8ca3c6e6d6db43a763a199db3a768551aec33fd0fff94f51dd791ad356d18f1e62af5d2 (admitted to mempool — not final)
+PENDING  9185ae83b6cfde913115783c6e495a158323ac18f26e4facd1019418c1b7be913f31730cffa84e68b9551c7b47b67f58e9ae3d9cb8b5f828f4902798c5974a3216605e5e9171d7a86c3b8c956f23efaf39b12ceb53ef889ce6b9016a4186b13c3d7b5a0c92c86f497e7b0a4a3fc1a7a982a8bb301cac6889abee2ca503692e3b (admitted to mempool — not final)
+PENDING  3af66ed1726166a013bb708fa72e9885ea0c7717103be134179160db5c4531903e1dc994a6572572bb32edbc418569ac26cfc7f12f30ba20feaf12ba298e5c3e7d01f0ba11abd114e7fc6709f2e7e54944751e90b0fdd98d069637e4771313dbbb247bbd565e39adbdd07f768c8ce62b12d328cf3e39e9330d3926f21d9df221 (admitted to mempool — not final)
+PENDING  edf4e5ae7acbdfa9feb5a167cd9fe249ead6756373676aac7b64b737cf75e9ee51912c359c4914a289c12eebd1b209e70fda354a8f4fd599f37576da400a46d6dfd210c83d028e74e4d2af33954a29ad50f3760d4820a0a77cbeb3137f7d4958e7d923250472f709afab279e297b7529891db5eed6c186cfa12887f0b1a1bb51 (admitted to mempool — not final)
+PENDING  05442a7874e17951e1a89b2bd3cb8a55cf1f65c2541ab82256dd9e2aff531b54915ab9c93fef433eee0bc3a7c0c80ee006bfd9cd1a9e9b135d03ffc8975fd1407124034bb2e0fb71aeba67e4fdb741329e0f04d0f1ec33dee3cc1adefa6a63f602cc8a19835bf1fc50aa26774024fb362eb0cc33c9c5cba9ebf8d321497ad419 (admitted to mempool — not final)
+PENDING  9cf2ecd95dcbb447763727c413d6047853e0a31fc4ef5f93eb52610d8eaa778c9508da2a9b2c0610265ba76a02e50af0f531e72c5e8f32adc69bb61ca8903e8234594a7dcd8eb1acf6cb1ef43d4f2d4b1988724da9f0aa5a9aa0ec5d785bc6e7e74a67b379f2ac0ee9891d904c03b8edcb1694da3114699415411ef8978404d2 (admitted to mempool — not final)
+PENDING  bdfd757c84fe0ccd3e521768435718eed323c25a46d7953e923de72787fe9d12f073c230179587d7cf4c54b3b0f00a59cab0badf3bb19d1e79dd854639d9d8139e2d0ac523e4d8999d0cea644490105b269ff85f508cb56f688dc5b86127dc43fda830c09ad083a4c9731d78375990894365469dec74e357a08d110983132ffa (admitted to mempool — not final)
+PENDING  859de15dd27896011e64c66d7439d6aaeb898a5db3e2a7301d5337ffd2070169e0fd9a2b4e1849cca778f61d25eaf2955916b97949cf24908c9e679c7c03071fd200e578a03b01d7f6ece54a85e1e5f43a818283a6c6bfb603b41b14af3a9abb807e56b8b4b5de42ab30a0d39ff1fed2ac259525dac8f573446d77a16a0e0df1 (admitted to mempool — not final)
+
+[12:53:13] waiting for epoch boundary 60
+
+[12:53:36] active set now: 16 stake
+
+[12:53:36] creating 3000 funded ML-DSA-44 sender accounts (secrets stay in /Users/martin/.pureqoin-data/devnet-bench-16)
+1.1G	/Users/martin/.pureqoin-data/devnet-bench-16/golden
+
+[12:58:47] -- v16-rtt0-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+
+[12:58:55] run failed (kept): v16-rtt0-loss0 rate 100
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json;d=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt0-loss0/rate100/summary.json'));s=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt0-loss0/rate100/storage.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s  data %.1f MB/node'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass'],s['node_data_kb_total']/1024/s['nodes']))
+                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt0-loss0/rate100/summary.json'
+
+[12:58:57] -- v16-rtt0-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 499.30  p95 1714 ms  admitted 300000/300000  stable=True  data 1055.0 MB/node
+
+[13:09:10] -- v16-rtt0-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+
+[13:09:18] run failed (kept): v16-rtt0-loss0 rate 1000
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json;d=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt0-loss0/rate1000/summary.json'));s=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt0-loss0/rate1000/storage.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s  data %.1f MB/node'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass'],s['node_data_kb_total']/1024/s['nodes']))
+                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt0-loss0/rate1000/summary.json'
+
+[13:09:20] -- v16-rtt80-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+
+[13:09:27] run failed (kept): v16-rtt80-loss0 rate 100
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json;d=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate100/summary.json'));s=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate100/storage.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s  data %.1f MB/node'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass'],s['node_data_kb_total']/1024/s['nodes']))
+                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate100/summary.json'
+
+[13:09:30] -- v16-rtt80-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)
+
+[13:09:37] run failed (kept): v16-rtt80-loss0 rate 500
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json;d=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate500/summary.json'));s=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate500/storage.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s  data %.1f MB/node'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass'],s['node_data_kb_total']/1024/s['nodes']))
+                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate500/summary.json'
+
+[13:09:39] -- v16-rtt80-loss0 rate 1000 TPS for 600 s (fresh copy of the setup chain)
+
+[13:09:47] run failed (kept): v16-rtt80-loss0 rate 1000
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json;d=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate1000/summary.json'));s=json.load(open('/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate1000/storage.json'));print('   finalized TPS %.2f  p95 %.0f ms  admitted %d/%d  stable=%s  data %.1f MB/node'%(d['tps']['finalized_in_window'],d['latency_ms_offer_to_final']['p95'],d['counts']['admitted_202'],d['counts']['offered'],d['stable_load_criterion']['pass'],s['node_data_kb_total']/1024/s['nodes']))
+                            ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209/v16-rtt80-loss0/rate1000/summary.json'
+# Benchmark report `tvk2-20261209`
+
+All validator processes ran on ONE machine (virtual nodes). WAN = application-layer emulation. Energy unmeasured.
+
+## L1 (finalized payments)
+
+| validators | RTT ms | loss % | offered TPS | finalized TPS | admitted/offered | p50 ms | p95 ms | p99 ms | block interval p50 ms | backlog slope tx/s | stable |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| 4 | 0 | 0 | 100 | 99.94 | 60000/60000 | 678 | 1047 | 1099 | 736 | 0.00 | yes |
+| 4 | 0 | 0 | 500 | 499.05 | 300000/300000 | 733 | 1114 | 1150 | 847 | 0.00 | yes |
+| 4 | 0 | 0 | 1000 | 998.51 | 600000/600000 | 1023 | 1542 | 1650 | 1091 | 0.36 | no |
+| 4 | 20 | 0 | 100 | 99.95 | 60000/60000 | 671 | 1021 | 1057 | 777 | -0.00 | yes |
+| 4 | 20 | 0 | 500 | 499.12 | 300000/300000 | 812 | 1216 | 1255 | 899 | -0.02 | yes |
+| 4 | 20 | 0 | 1000 | 997.54 | 600000/600000 | 1137 | 1683 | 1809 | 1158 | 0.46 | no |
+| 4 | 20 | 1 | 100 | 99.83 | 60000/60000 | 695 | 1052 | 1162 | 780 | -0.00 | yes |
+| 4 | 20 | 1 | 500 | 498.77 | 300000/300000 | 968 | 1491 | 1682 | 953 | -0.18 | yes |
+| 4 | 20 | 1 | 1000 | 995.24 | 600000/600000 | 2236 | 4266 | 5450 | 1623 | 0.27 | no |
+| 4 | 80 | 0 | 100 | 99.9 | 60000/60000 | 853 | 1248 | 1297 | 874 | 0.01 | yes |
+| 4 | 80 | 0 | 500 | 499.29 | 300000/300000 | 1000 | 1455 | 1505 | 1011 | -0.21 | yes |
+| 4 | 80 | 0 | 1000 | 998.27 | 600000/600000 | 1416 | 2070 | 2191 | 1378 | 0.16 | no |
+| 4 | 150 | 0 | 100 | 99.8 | 60000/60000 | 1054 | 1507 | 1561 | 997 | -0.04 | yes |
+| 4 | 150 | 0 | 500 | 498.85 | 300000/300000 | 1215 | 1730 | 1793 | 1140 | -0.03 | yes |
+| 4 | 150 | 0 | 1000 | 996.85 | 600000/600000 | 1719 | 2509 | 2684 | 1553 | 0.45 | no |
+| 8 | 0 | 0 | 100 | 99.85 | 60000/60000 | 618 | 959 | 998 | 754 | -0.01 | yes |
+| 8 | 0 | 0 | 500 | 499.32 | 300000/300000 | 799 | 1214 | 1261 | 919 | -0.03 | yes |
+| 8 | 0 | 0 | 1000 | 997.98 | 600000/600000 | 1315 | 2052 | 2461 | 1390 | 0.39 | no |
+| 8 | 80 | 0 | 100 | 99.92 | 60000/60000 | 858 | 1260 | 1303 | 888 | 0.01 | yes |
+| 8 | 80 | 0 | 500 | 498.78 | 300000/300000 | 1067 | 1554 | 1607 | 1083 | 0.07 | no |
+| 8 | 80 | 0 | 1000 | 997.04 | 600000/600000 | 1831 | 2782 | 2977 | 1800 | 0.65 | no |
+| 16 | 0 | 0 | 500 | 499.3 | 300000/300000 | 1105 | 1714 | 2104 | 1197 | -0.18 | yes |
+
+## L2 (bilateral channels — CONDITIONAL updates, not L1 finality)
+
+| channels | updates | aggregate updates/s | ack p50 ms | ack p95 ms | ack p99 ms |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 200 | 1302.7 | 0.7 | 1.2 | 1.5 |
+| 8 | 1600 | 9300.3 | 0.8 | 1.5 | 1.9 |
+| 32 | 6400 | 12882.4 | 1.9 | 3.9 | 5.8 |
+| 128 | 25600 | 13816.5 | 1.5 | 10.2 | 168.2 |
+
+[13:09:58] benchmark complete: /Users/martin/Documents/kratt/pureqoin/pureqoin/benchmarks/results/tvk2-20261209
+PHASE v8/v16 EXIT 0
+
+[13:09:58] == setting up 32-validator network
+
+[13:10:02] stake transition setup: 28 extra validators register, get funded, declare validator keys
+PENDING  f77ea99452a1f9779fb3250ab78eb5da74a2776191738f1969b7cf701b7b3da3fc3bbe5be24a16824b02ca4fd1b6ffacf6985b3fb0e4d12fde75466977041eb3016509bc7cea4d5fd450e478a9b0bca59b330dc100a6eb61fa9e3afa96b0cbbdf87b94e0bd20aeb13f50958d8c21b9e8f25d1c1dc8a16fdc29b4959934ba8639 (admitted to mempool — not final)
+PENDING  fe120df0c293334209dfabbd27c1331cc361ad619bee347468487352352038f907b012b00adc4fb24b0b8219e24784986ef7a47b4af7975c5866c1019839cd92f5ee22f903e72e126e142d25318b17d9a1b7c37a8b05506b07d7abd14113ab55e577a247b7fdabecdb13f00948e53f5a65d1d015af73f2bf51c71bbc57eacad5 (admitted to mempool — not final)
+PENDING  fff7008260e3b9c382ee95391fd4f6457e063c7eccf6564ad40bae8fc2001a95d9a4429a943e6af32f1852b5602151bac18e929bf17906044bd41fbfd6345275086f72a5234a48919c21237e9e528a9a008f2ab0f2dc4df2dac34f69154a59ac04710a9a6fe5abd5a0df34500b9da53cfa3b2f9c1a5fbe4265a094c396cff4d3 (admitted to mempool — not final)
+PENDING  4aac8dea380850dd0647b877d08a902f7bf204a7fba1462bd08e78a8bc5bcb28adb755ff205cea9d3891b7286621cca65dcf084f5ab66f422b4b79d8f939dbf4b8e17d4ec070581da8ddcabfd334a4abc5b2aaa4e0d6404f64184d04f0759ad453723503cf98b2b510434f32f5aeac6a1ae45b927002b2e65abed75a82010c9e (admitted to mempool — not final)
+PENDING  4c734d5a0e39d79f5e6e62420e1931c2df46d3e0ca714c84a710b28c268f44573bf86dceb398446131cabd27950eaa95d0234285d993ff0ed7f07597302ebfa373ded9ca739bd74fd790301c6a7403de0105379f7de0bfbf2ac972304de6311b0b8ac1a87f9d9d242d67f084166e0cefb730d96831bab540bf4b30dc3536032d (admitted to mempool — not final)
+PENDING  64c3787dfd950ab9dfb0caa2a215b9d14e84a60259b8aa574ef7b9ff99506419fdce629da854a0e6fb7d465c4f33a5a5805b0f7663a7988bf69c71d80c2ce5c8ae3305b86e8d6dbaf9bb39b1176097ee92919464452b51ae19df9c4329dc36c19c42061993524dfbb59336b265d5f624d48430053d1cb4d25a390824fe69ebf5 (admitted to mempool — not final)
+PENDING  ed23972961ef4d07605beb4c91e86513c24638fd3f01ebe9f8d202bf2bcf750d9dbdc662f0ba33176804048c08db9bf626ed5ab070ed7656d22d7c48e0108923c8d062009868377256775d9f0c24314a895243fe27640e274574a77a05f2828483eb87a973d5a69a19e24e15e632b51e60cb95f573d653706c784573e48499a4 (admitted to mempool — not final)
+PENDING  28dfea82fc00025bfbd23f6f0bf91c1652ebeb0368bad824a4cf26529e4d3097f2527497f3c3a7daab31f1c25aec25fc5d3d97cd6673483f890df5de1a5184f7ba32fbad42d1757105ca7538d3ccfed9c47c4f1b8c537561764fa98b2ad10010df7bb582bba9e57548cc330b0b113ac91509a1f6af7fe5ada3a48159f6bb402a (admitted to mempool — not final)
+PENDING  e2ba61df631f0cd422287ac5f53bada71e4ec40415656c9218d211f98271107fdbf6193123e07fff8003b320bfd1af750d70bd48a267655f93304ea69b47f67f819c1b4168dd5165e147febfc35cf4da40846c387b0e4529a719dbeb50e7fed7a81df3f4b4140afeb1dfcd6d561d33e25936f272981b0643349d72decafc5b3e (admitted to mempool — not final)
+PENDING  d0faefd7a6ec5ab5a71e198d704b1a7086190c06a3a20dac457e08df8334a7243a4cc4e1e55c3d784e5dd92729d3d98674a7567cce095c6973863a7dd5f78c2a0f3bc08d261d955ebdd95eb11cd83bcdaeae289524860d45f718da431ce65c621f18a56ba714860a988b3b139aab88b89282eb6efb4db81577dec4e54ece097d (admitted to mempool — not final)
+PENDING  cef76e803dbc3a9a549a3d5f17f91508b6b4033313a0663f736317434307951cd1b34c524886b30c8562b08aaa21a2df8e9d13aff1fa4294988cbee4b69af73c168ff5c588f528c437c06a606fbda1f4418da3f6feedd410480d26d368e3faf77e09d7fcebe8135bc165a62d6f389810fb1d1bdbb376f51a3291b3e091f3f3d7 (admitted to mempool — not final)
+PENDING  77d898dd8331cdcb6143e2ab2288c67fc4c10d4b749380c0caed4f37c0ecb5af5693d519db5cb36d169f61fe356e061718aba22d5c06ca18cd6c5d84273dbf6c71841daf8d662484348e2dafda18c4ebdb75e6d96cb05865c2f9fbabc5a7fb84e30e0a5e7cef5eff2b70bf072efc729ac201682829025409f2aea32e98be096d (admitted to mempool — not final)
+PENDING  7231dcf8ede1a1f97e39cf00809538a206d78b012b67f532a4d22cce6097ccecb93811b6219a6e9de33fc5581c00fcdf45cdbdf31079b1dd7d0171e0999b88e2945829a2c9b43d76e2957793c8ef6634a8461f4418432a1ac75a2bf80edd3f90a26fdbc5c30c59b2d9bc39bff052bd8fcce384aa213be83547eee115ff4e4c88 (admitted to mempool — not final)
+PENDING  29d0284e88c236b6801ae830f11b2870d6903fd8fbe75c3f3ad67eafbe08e13d72232f1ff4d0145384750ed9da9d62fc38ee8dfca0e992a85c5770c89f0a352e6af341b9383812632d133419136d912e3fcd9e376f9cee49faf1697d8a1d0fa0258beb6bdd127474e04d0bc4267c62761543b7d3dde4dcb54c71906ff5d05e15 (admitted to mempool — not final)
+PENDING  64967fa0eb2d7e6f9279e513efb2ddbf2b9bb3b3a93aed4ae454589841e835811ba18e5e9e53df325c16e80d2680a607c0997168397d29ca64258d0f349f3d9388091874825de8b6b0bea6c70056ac1d74aa96bb2bb3c3ade47f76209222e59257568eb0595eeaaa772fd4f3407df2bf5f76cede9f05258e4d80ed6aa01bde0e (admitted to mempool — not final)
+PENDING  1a89abc1765b8ce194021cd14a90d6aac323aca07841b420504f414bdcaeb3af31c6c6e542b917e6cc98c987634c1239f337405648ae15a91620a457ba6c73caa419c24c32a6b32f4fabbfd903706c412be5001b2c74c6bc5257cfd66850ff84af5c313412020687d54a0100fe8bc43bfbd811cb2e4df7100777d23c656eb4d7 (admitted to mempool — not final)
+PENDING  dad703f0b4fa7ce0465f7d7a3834ea6e605a4c864f474f092ce01d2633d9896e75760d665b304542bc80e75eeaf5baecc2c2576d513700e094b860883c32c6822278a986e0a8bffa2b4cfd2b2c0101075155a3466c4a3885330d9ea5ebd05d8b58021711a20b5fe503d87786e9182ab9d46048a8680ba9b2baca7902eefa76e8 (admitted to mempool — not final)
+PENDING  79ff90128dc6fa0344967b8cd8be72a27bf4ff581c33545440e99cd7128b45e4b995836a5f02f86f84e6c6080e1b97f4512f3e793dd9efb66eec65bf982c578d89ff5d2e917617bed4a0286db097c9af662bd58f1519f608583a6fe4ae21b8d49e190dbea808557d976ca37ee48ee2007f435afb5c24644ca0f5aa1c89ab0b3c (admitted to mempool — not final)
+PENDING  2d1a5833f22a1a5efac8c0931474ca36d9bc8570a6d1f6c022f790cb7bbbae5f5db67493a065b879b946bdb9b6f03d08bd79fac8b4177f7d67d41e12487a364a494bf071a921b730a8e5e05bcbf0f512799ce8f8be37a46cb96183f69c5f0d1ab1278fe7e22c95706500bde5a6d7567cd17f74e0dda34dd160e42f5f13b599a9 (admitted to mempool — not final)
+PENDING  b6dd0a60cbd442a5bc51e383642239b1930e5c5d5c92af834867249f305d0e6a345416809bd4ce2442d250b0f7378ff285c10ba7d718c0bb388497fa9d8ca41a8721112329a04d923c3e3317491d5838af5c2e4df85dc2d1de03cca62e11ed909fb305fafe2ad4ba489b8b54933d1f90685d2107dd2222a88972f876364ef4d7 (admitted to mempool — not final)
+PENDING  7bd6b694c6c2116845153d49d1083016f6c354b32aacab44197bc50d6490dabbf0d13d33e1f49903fbb83a24eea650d566d9b41502dffa4ec764fde0c21e04cc797341a5f04cfd8eb0d19c72b1c79069e0b6d873a3363b55b392c711c127a404908b1b2b66233c511b3af30ee0ece15d3d535e8d78f0666a120b9b22c6261c48 (admitted to mempool — not final)
+PENDING  243eb7d5b1241c3ecf36fcae8b7efa1e597a89bb254c3fa070e63f6add3635e9fe76a63f78c25d76a8315f64f8ecad733289c57353aef6de04f6dfd403c344fb0d7af51fbd8a2b53c09ba00c3644863ddd363698d5ed12a01edbcd1a56ed6b5c9442f849a58dfef888b0d2808a2f73130936d5bf5b4424ef68c0646f8e39a5c0 (admitted to mempool — not final)
+PENDING  656d5fc12c9f15b6962a2155ba8d6f4a5a0d00ae8c1034aeba2478b9f39c4002dab6c6cd627c8d4974e4059bd40284c75a6f44a4c799da8fc8a680a90d8ecf939ba7cf4db0ca190006a167ad169f52b31dd651f8bedbafeda5b713518e2da3970592ae6a12a7025d5175d323110481bf219bf330b7d9c0c60d43dd26c3984007 (admitted to mempool — not final)
+PENDING  d5f02b34b84b5ca62a919b22fb32c840ff9ebbcb015744d8ff23828e61010a6eb1fbd21a6caf446df3daf892e7e25006c717ce5e429b8474e140d8a6fd10ab20ae444f25c6f29bbcedf998ae6132c6458eabc3ced7e4db2ab7ed25fb5ad14203d950d6b385083725014c158e67f2b77e1bfc04a57cb0753f08c76c7e46e24b5e (admitted to mempool — not final)
+PENDING  ab5537cf4d620d4ea2726066f5398859f39728052176ecbcbca966d86446380a35950e685a6ee5e185c8c21867949b4312dbeb003f603a4bb6437f0991d77a1457419d2741168fd289a5b5663634b8f7b007358fc02a800b693fbd8941b1d1ce90ac03e665b3c9ddb2b43206ec0721dd9b6559c9eba81ee030927f010c50d8ce (admitted to mempool — not final)
+PENDING  dd7184cafb22498829fbcc61fcc355ab9bacc73ca3bd892a106ce5076cf31f49022d21a161a9e7c270ce9dacf71b218f2539a2275f10ad7fe44bf6040928972bf883f27939a01af060214e0f33fc06c86a4235bf40d870cbb4a3d197034420e7a113833be104576fea65ef8527f51db182d331ec90fca56067f2830b887de99c (admitted to mempool — not final)
+PENDING  77d9d08ea9b07954f4e9ad2e71d7d51a91eae67a6a3d55d37fe6be813567c1bdeca9f13fae39fce28526785b6200a6d695436c06addf1216022473d9b85d7d9d759cc997a3b5a2b06d759cf0ae19e9f1c9650804bb8e874c8da9afca49041b73c501ff3d40fd91042f837a5b71721cf15ec0d78518a72d8e7f2ef0dc6bc2f496 (admitted to mempool — not final)
+PENDING  b923f188d1f3d43ee8c277ff83a8486f864923b6bfb7eb378b618acadc16eb77991096c741c32d20153dd9df1ed67c71c2d978b47b9f143dc7d6b94470d04f9eec6a64f63fbf553569deeabf37d8d843c407eabb8ac9e998a4ddce7cbe775229c2887683d36e6082fd55b2d2b7390566158cfafb79ab861059ec680d733bcc4d (admitted to mempool — not final)
+PENDING  cdb84509985cafef256ec747749866827b89ebee81d5a88761e95745e1fba871a23fce60d81fbb329f781e60f5cfed2827d8e52b6a43843cfe7de6051a80bae4913bc8fa7f9fd4b38a8d50637a5c8b763b54707388b7cd282ab1980e1850ee7cd0ad4a8008d301bfdf3dae9b519737c8791a7e556448d2ce5151d303c0d60d6e (admitted to mempool — not final)
+PENDING  81da0d695245feb1311ba03f5f4bde1aa2ff516679a7659a9d8664b43302abd971748cfc73522e1de8658ab53e8d8aae32082765db991ac50557b03d52163868607e32f378574fc47da3510c61365d7797559a0200dd95be2c068fc323bba3a63315a32531dd05cc35907686800612e398f8922592c1b26606b54743194e4272 (admitted to mempool — not final)
+PENDING  bc88989178023dd9519a949b89d3a4e985ea83acf5768a334ade8fabefe89eef410ae160d421a44a524673052d1e2ea5265fdbc8b3346bc4bb95535926132f881d80a86c570f8024c506133e7a22f48c2545b72b275bddc5fc8bb213f40879146410b029b7b332b95b498022bbc25f45a7bb705be501f0767d51dfc5b282479c (admitted to mempool — not final)
+PENDING  abc3301a96b1614e2ad5fd0c94ef0e8b3f0b08c09c5cc85a0397f0573643ec800ed494680ce0e513d7449899b4f3dc0c64a70466a311c7fb39c67489c9e84771c3f03e5da7c6d53c2372819dc9127c7c7f0141f455240ea8ece82bcb85042bfb206f9f4c3c37e63bb2fb3f73bdb2d0f27f93db97b185720a45bf1629102e22ef (admitted to mempool — not final)
+PENDING  41695d3a58670f8af2da95931b2eac91fa7f02f9d4e72f5bfde2e396c46b6f10d0ab146ef2a648f40a3dc0a3a7ce5493454af7e00da097005f274ea8ffcca778b17e58ec61ff183a9ce3a1ca0a20ef9e59ae2bca3af30bce7edc07904b8b6cd4aff2f355039bee5e80f404ce8faaff552cd8f8062a3106f5a7d1dfb88311c7c6 (admitted to mempool — not final)
+PENDING  e1ebe3d3661c240ed2dbeec4703ea22369ad7b01865ce477893822bb5c62e56d657092e425df8e18c38db3bc94e396712be438c30d16a6e0ef9f8336c05e6aff013336b4a7dc966dce1ad0c127984975e08866dd6c6ef66ace538821d25522d01b1a86fe4c50cc1300448d0b1ce958eaa40b8299b508946dcb49a5d1952099d7 (admitted to mempool — not final)
+PENDING  fcbfa820d9771e6fb88ac9f8966a0bab3e4232acb820214bbf0c163978aed375a5a72901ec66877d0e76d417aa5b4cc93d7db5c78d14da1d7b4b0f366685f25aec114a8cdf379c05fc450e3fcd4ff319d5561561504d35b5bc1ff721e78c15886df8dc5ef227454ed99bbb5c21d6b3dcdf2d267d7e4b49da5cf16a9b89b05c45 (admitted to mempool — not final)
+PENDING  63063e44106922e23769d3605108cf489da4bbc7e42caa7720350b8d8056c7a4ae3831ff9037f0745a26a94022cefdd031c65705dc0edcf6ac3a1a06d2640abc713775eba0a6024cb1606f849bd2fabb6e6d6ffce3fb11b9651f7d621d82e91756d54a302e9f59ae97a9d6435438e9ab08b56689468767d6074a659a935ba6d3 (admitted to mempool — not final)
+PENDING  105e1e420bb102dc562f742b6980d06aa8016469ee81af293d591dacd3743b713ef8bd1e84a05e0fc255685a53fa2cf17d700e9741282dfd987ecd1938001b28540fc9221b0a081364af441dced5ede9155084c2c9af66ab5ddaf0af50a4f699f8612173158660383afb5329964b59afe6bca1b57f5c4d4c2c0570e674740b44 (admitted to mempool — not final)
+PENDING  9b32b5effe3cb769e23fe51680645a51e33f4d2cdec9143007ed179c33f0b726f6d9e852d8c90cac441ca4cb81f0403e75806c2e8416530fdaa66fdcd0e65bb8f2f7f2dc94c9c568d6c20838f14b0f44797cfbbb7ff0b3f78b854b32e00177e2e91be8b0eaa9b4e7cfc8b90da55682f2947d0506c8f461f5eda57456f7a54056 (admitted to mempool — not final)
+PENDING  ef827d1237745a033c0168093771adfcea1ee336b41c15e92068f06434080a22a6f673dbff75a10c0f0f3da15be24e925354653c32ea5586d95c56ac7a1751e036775ef7d8c4e6844ff4f0944208ad4157e2d651efb9a150bc3b525d97ba5764d81a78301658c463e6ce9c0507631b8cb50224f8d61f9300e455d9713127d7d0 (admitted to mempool — not final)
+PENDING  85bf160c09b0adf99baa1edb83d434ea108db1451ba210781def97b95bbaadc984fa517a890962a16bf2096cf1de26337b991ee506ce4788f3bde341bfb6ed81e48bf083ac8b94d0b6efbc5e659d36a289bdbad0c18cd8a2eda86bcdf93e9907689ff6ff50e7957ee29329cb1ed83a764852c736998eae6846b300735b44de37 (admitted to mempool — not final)
+PENDING  ab7cd99f05f43cd5acf646915358c094a56c33e3ff4bd3fb76136d11ea4f8f79bebc7ba2be5540d2466e57a66b3404cd39dcf828ab52514def6a845a0c03516bd1a230ecd6dd977b5e1de674e31aa0c1c77d4a84d2f633f83a440c1529be2645f4f60ad8aeb04666b7c30382782abd9a0814a140b22ede187866fe4ce68f9f22 (admitted to mempool — not final)
+PENDING  57aff0923a292a64c39b4805536d3280d7c52837853de181369cfab880a56c668d8283dd8f5d8ec274ec27c3d04b444a490c8f0bfee03330005f6f263943bd87cf63d6ac5312156afb5f3b42cc0b635f4d5ff2eaca2f86eaa1c3f129b8728fc6159907cca9b88ae3ce718b463f0fb28be7203b976e147bba3104093e82010608 (admitted to mempool — not final)
+PENDING  4a70d729c32d5e978d9fd46fa60a2805a54088eee138a03e4308a1b659291a618b84ac388cbd2bad3e2834695cf550fe72f6c4fc87fca568c8138b040e88fbc99443e1e4c67d7792911c87ae646fb17856a93fed9285bea2b743d29a65f661a0bfad30192ed59d6e08be05b7890b59fecd31298bdc553680c7abbef2474ac5af (admitted to mempool — not final)
+PENDING  826e5d9b56c19a0f6d093d10da098324e7b64559f04add7f2a7013a5a41d81552c079f5d1eb5082d1029d69e562714f8c214f74fac46a6dd415d6ea906536acbeb1154e5fd34db00f79f361cfffa212c3699a05d41b7528373765d1cc382945dd3cec158ea7fbb75e2f45090466b3d5ee592825f469bd23a0ac7ef860f729bf7 (admitted to mempool — not final)
+PENDING  07e0c883fe11fc02ece9dcccba24cf6744e893975d4f635669f25568e954c1d5465fa93dd465ea3ad3f64e28b5c8c28ea20046ca8be0d588aed6a6c40a1271a31eb98e3de9331c6198f8f6abb60dedd57c85793f6cf94a9c572e38f6f5adfb207b2607e584e66ebb6b8b749d068406e32ba7765d65feb9b5591ed35c19dec080 (admitted to mempool — not final)
+PENDING  8a593da8075a6908054c17d4c258d943a4086c20a2c8ea09d7129f3f6a3eabb15285525185d0f2a91d2310604abb68624dc6fe652f2ae812ef14522420c7ffcbc2a75a8501dbc6e4d4216057f3e82aca2c8fa3c2777bd6fb75ab27c148166614057d80d9f24fb02ed5cfdd3de1bf36a8d73fc7d7e49a377c551e97a6b75738ca (admitted to mempool — not final)
+PENDING  b3ca1369354f2ad541a1cae64e555d7dd936e9f17b49320de2319ba36815359fb96afa2d71ed758c2e8354c4600f0fe4d109a55bd9138619859b577d67c1034701294098991ed9d1fd2c519bbbdfb36dd26573420dc02cc37659d1f463f1e97db1fa071d49bfc5b20433eda01df6400a1f028fdc7ced4527c0929cffe5eb3307 (admitted to mempool — not final)
+PENDING  abd174dbf75e09a7736d68fb9881a2a9c40c46e49b7f9cdd9fe947de56b931ba33c65041c92d8a5fd5560cb09198b6fb34d80e8d0e929d749f2ebd6c4622ebe9e4ac8df0c0760c5e74a843dcbeac7c98ec5819580b23163afe30f313a2e2a084e5c476fadd670eeb01d3add7ab4909a6a7f032fe2304f9bfbfc3cbc65648c252 (admitted to mempool — not final)
+PENDING  892a877f6abc132d9470095594b45c8e4d6d00d72606d3f71c0c47d922ba3cd7b6eefe7cd7b6a2a4db44a3b2683697fe7f876dbebe8d2bf8e4c70de0d17f6ee3797fed0d2181546506bf3dc6f664fd53ddcb15de90f4a1ebdb8ca6fb55e8cd353d10f57522d6ba822d8de19ba01e66dab5fae5ac585bbc7bc2cf84df4f27d04b (admitted to mempool — not final)
+PENDING  6183331b64f6291ec7f892a0537ec004302245767c3f6dc1d6df3b02417435babd70abcf330be78cd487e9cf7d8d58187be2231cb982d325fec6e6d3d0f923c246ac1f6de2993a42101e9ee9da6ff30c6c48e9179258c98d27d1a9aa78f254bb3902979e4c6ae81dc0db6c15e69294fe658f28fe05b21e3c58775fa7858465af (admitted to mempool — not final)
+PENDING  5b6088fb5e91d2f82ec13d8abd0e6cc0391950fc2fcfaa99e23759d1930e21351bf112787629f7a47b1bf5caf30876772bea186f47a3bdeacd1532855d84319f849932299a1b9600575645470b9094a7f149057f3dcf84420471b35c2f4ea8343f5e8bde21fb64c987eed3685a7a9677f54c0b51ab28d36fdfb3ecad7b84ed4b (admitted to mempool — not final)
+PENDING  6c0964a6b253cb9a654ddcb8caab8edc41e733f188f6519a9c140b5e37f14e10935c093e6dfa9807878732bf0108536268d71a26730750c253273da8cade3e1ad035040b0e33d64a861e7c5432dd0bc5179e9b1e5eeba83eec188aff3fc5afcb2988c0aad53378532e38d80ff43a57283e8b1872aba9ceed95484e4d4e26afcb (admitted to mempool — not final)
+PENDING  ee11b182100f18463e6dc28da4b3d5030109da7297e53629582ed54831880d01cde8647091d0a17d17d5d45cc0253f972af0f243f0c35933c7d1f12f1163902b63f29f1307d2e9323bc106574edb9d519818e34bdc01cd29287e791084d7c41d09e513e195b6370159d103faab193bfe0861caaacbc887fb7d66ecfff8ed4842 (admitted to mempool — not final)
+PENDING  748ec296dd8479fd0bbd9a9a076c18260116b79b675281176e4661018e5bc933c10a63a2295f1ebd444fe00c60ad6ff8d83f33e06eb48bbd7fdb7a39c31ee3170adf977a5f78c3382372d775314ce1434454d5cbb7212620ba168d3107e9025fda472c565a16ac51ffe151da23186b030be00c6507e62dd0d184f240303c2c9c (admitted to mempool — not final)
+PENDING  d46ddb56502451865144545bcb0cdb07132d48236de307b7d7a312ca7ba012961a33b1ec155744cc8752a99576043a605dcb5a6e3b6e54b971c501bb6423cfdd261c06b5810feb0cc56242a87b0c41fc42e351723be401cdd02838fa834a3bc151ceec24963c248700b566ce4860460f1fc66ca9f747545d42f6dbbd0d8c0b9c (admitted to mempool — not final)
+PENDING  80fe7ffc6226faa1fb40c496e7786c5c2f36d8d3cd192deb0557e6a3230edbd5330364f56dae7c068424f5503fa0489580ce49388526ac2fcb6e8b9ff1c92f1736e736560425da7c1a6f9ff4bec19f6432816a3f7716684abe12d9b96521fda76bd8dcee679bec4210c35b245ff15e2760933fe1cb1ddac95dc006e645ae26d3 (admitted to mempool — not final)
+
+[13:11:05] bonding 1 PQN on all 32 validators (equal weights)
+PENDING  65bd2768574d3338656312ad6080725ff295d2998365ed272da20b27c10e3070035b0e6c34098898dc13e1a7f63f9b9c3ad134bf23dccf97fac0db15cd959a8d7b1a2afa314f2e6088977f5724391c8ff194c87731fb91a0f57b6183963244d0c8290eda0cfb4195d9984f72b1b968efe76e449779451366a3a3a9e1bbe4a8b6 (admitted to mempool — not final)
+PENDING  fb62324f12396fcb3ac4ab2b6021a9738c755f1997090c02c19bb6b22a9b7df353e159e9861022d04c2a553fdc8eb4c8a09df6555d2f6cbe0e9c792cbdb6fde84f03ae6b52cc3bff8409529667a1c6c53d0c4a154eb9a0945e1f2e99f9794d7d29505f1718d17c7c595985b6c153cfaa2a70eebfdd9291d61064fad000e69634 (admitted to mempool — not final)
+PENDING  214b3959d402c1a2c6ba82f710538d954adea1e8ff2473d9fad4f32ecb7d8bfba513b9853b33091a9ba68d5d5bc996bd338b2b25187f581084219353ee3a085473fa994670c38898bdd07ea3035e335995c6552a322c5fe6c67b7902b62dc4f511045b8a123734dbd8c71e333c399416be57362c4dfbec380726ed9cb171ea35 (admitted to mempool — not final)
+PENDING  193eebd511f9369e7b1c6987634c82c9b95d773e1eb553a1f9f0b67b8d6e30c7a401976c2f079b909f91e7fbc8099e792a7d5f25636d29c5dfcc114babd4df43e1af69958d90b10ecbb7c784d326db178ecfe051ca718aa51f24f594e6900c0837d116ae89dd96abd673a5a08523d9e154ab3a81ee943a7580fbb5fba2e1f1e1 (admitted to mempool — not final)
+PENDING  a03f6468f3af8c0e624ed41230a744605145e4d8616a3793455d23d92f565de134152232ae1be1033afd534070cc65f3d90e0f334af1fd85f4cb7bc6a8edad8a5df5292de348041c9c7e2fea239a5ac0d20c508505a8da9a7dd2e7df2af5aacc2845b37114fb7a0ba621ee9cf3820ccb7bdf3505efdc556083d372cf60c48bd6 (admitted to mempool — not final)
+PENDING  b542540b5444ca74d134800bfda23178049e34241cd2ad8401d596a2160a27b4b266db9b1d331c83074dca16b6fe9f9487e1179888bb50834f7a63f230aac312ada8dc0b2eecbb218090d9b09af87e972ddde76ff09b00c65618d5aca7f13f3362f1805089a1a430e849081152c80b000e5d8a9e57689dea78fbd109e6fd355f (admitted to mempool — not final)
+PENDING  17376f1c479381c498bb68c1915480886011db082c8c319ff7dd5aff06c47609dec7bc5853efb55456d871b3bb56297bd3d51e7aadfc096c5ea68b68c44d65e1b454b19af7127fe8723e8061f95872093c60579a1d510c9f05ffbc85e1fc8ac9eee0a8357340d858e1dedcc202ceb3838f56afd8913d48e93fc5c4df24cc8ce6 (admitted to mempool — not final)
+PENDING  83d144e70119ad0c5b999358bbf6fb12f7da38c368592cd552248ed7df19fa444a635b997d3934c6603ac30be131d31699f377569a5fbfbef40919d52f5d6fb219b54e59c867de88ba26cc225426c3b34d8e593f70914104cdac7df1b834da9b3bad4d28036821ee8176ebb63ea86c338afc115b1c70203c8b5874c89c3d392f (admitted to mempool — not final)
+PENDING  43318834c3c7e781cc835fdacbe03ec980e1e97028c5bf152524b75dd7871202379e25533106dbcd93e93bf019300aa196deb100d9a9ec10f1880b597339b613fb60f17ae7a69ec205762e890f4f65d7da07ab1255db62a075a54b4696f5f95ab24743efc656740af005f9f46b58acc07139811354a5e14e8395c9539821d7a1 (admitted to mempool — not final)
+PENDING  6109e07d32f51ef369b6c254bc781f47dbbe52d45adb2484a8e98c7914e3f2227a08944b43c1faed513e158a0633cfc5930401ea674aae2243f1648d811fe75a071654fe5ce617117a56dfaf06f637050404cf7f74b437cb652f62a2de131e08874e417c82962aab690dc32b31b8480c2d9576fcf55dcf857cbea3eb4852f466 (admitted to mempool — not final)
+PENDING  5b10181cd4a885045134c09c1d35d1cebd716562fac44bf1c7ea0eb8ae52182cf1ec64cf38818c814cc67346148520fb13e5891fa11fd94030d1e1455a55e3184dba4dafdbdde7cf83d02d914980cc04a9634bafdd4734b3919f68762adbc882a65bb543c9dd2a6f08321dc55129b4cd55e25e5feb29e5f89ebfffe6f0ee3aa0 (admitted to mempool — not final)
+PENDING  169b5a63104f19dc7fc1563b35db3aeadc0f75b72d12b0876fede603c05d8d10118d6661d1e5e51b3bfa0552f19d641bc39b57f2811408a3ee6f6e6035ab3569a7d19a98ca852a43334ac082a4a1414028fc157b50b90fc0c6ca713dad4f21668413eb78127900a303376fd780e42d8de75a808cedfaf2e6a1eb53d4a302f865 (admitted to mempool — not final)
+PENDING  1f7952e863e82dfeb39fdabada3788c45150798f6f995ce64256c4dd842304c2518adca2b6d49cedf434198dc878c17c7392b6b545ebc5b8db4b8030ace402ed12ae9794a9da179c2b3452671cf7c9c9896311bd4c413b0abf1f293beed2e47f3d9b719bfbc052c8e07d565d37a079e9bde8c4ffee1b3013d423616508bc4a6a (admitted to mempool — not final)
+PENDING  537bf7270176c7439475a483ce0b2e1781081be3964d8bf85d909031116ea89a613210cab83931638d37b4413ed7205257874ecf3a7ab310e2a2b0d694dcdcd723f0d4ffa97c77bae48089b809bb7e218cfc4cfcf5ae55613213453580a5a9d00f8e331f83ee066b4371151ba9ad5db2ebdcd19ee16a5e277d68a4d4d812698c (admitted to mempool — not final)
+PENDING  4a0c3120cc7f7e5c7d1eb2efc3e3b1f3113f7a181398206b13d7fc62be28a9726dc730ca5b29115f4d3a69f0471b3270004d3b16cd9e860020e3af87d22d07aa0440d3e8b56b9c7e26b4c4e0e0ef7c49591a8d93b65e1d61f4e56789327d786bb3b02edbd1f11961b37fb952714326f687429b7094e42cece18031712221bb16 (admitted to mempool — not final)
+PENDING  2ef75ca0717d7e0b6f7c379e5107e6102b8964b32fb4fff488a39cf2a91d8243526a210e6cd41c64557d0c1610adc9b25bef506c9dbf3d572ae34e4044d5a95a2f2301ef183e8f04824c00c161a924141d8af5ab770b6ac45d73f2e0342b693fbc54bf81db309d78870fa8670fbb180380e5c1f8e490e68314b894490a3719e4 (admitted to mempool — not final)
+PENDING  9d88f5946b9079d1aa2ba002443e554812d9221c150b22dc93af950e0a822ca2d327e5a341f24c5cb940cc6b35b53d8d6d465654047c88c1ab0453b100d8750aae4ffdd6256f933770bd8ea6e7d695673ce6442d50ec91428a98ae874c0968942f3caad69b4d394a8c3a00ddadc863c7e07aea21823e9dfb0604a85af8ea0d64 (admitted to mempool — not final)
+PENDING  dfd25d3515b57b1cfd41b8ee06fccc61ae19b0f5b5b35e01285d3bb87643093bb541c843dd13e780b9a194171218079bfb796b1fde06aa665eea9c47a5de948913f0a56ffdd10c604574535613316b7f182ecfb4651175dac32e691f682346191362bf00312e822647cd8bb6ede07f7d5c9206023237ff11a54d054e1e7dc416 (admitted to mempool — not final)
+PENDING  c4930888c652c59473adc107d37b2b79444760f7381d745c029bd357cedaff9c1e16b39fae75f6134853f1243d3bdfc900e5905afb772a5cd23175b47e8417ff97a9f84016c923435d238d9aeb1796f8e4865665d4a8365252d6458848b43a330b29e32b577d5832436c74f8cc7395ac0287c45d3f94b83cae023a803da311d3 (admitted to mempool — not final)
+PENDING  6ee266d76dc8e2977dec9e9297e8c204f79488fbcf13fdb5f2bc218b2fa46677360515fa584fcfde98f531ec6ab8c44aa6ea98bc242e5e25d523159ddd98a85b6b9e493f51fb53b89509d60a711fab361694045fdcb28629fa26f68bc4e9e8bd071690bc9dc8cf4a99dddedb9da83f5c215b7068dac6affd2d3b8d4dedc163c8 (admitted to mempool — not final)
+PENDING  521c2ffc3ef643b2041888e68fd5f0953d41a9801c0c6b6ac5017fce6b4b0c26a36634328a6ff2292eb53b24ebb66681caf8e345164439353407f097882eecd653c581f72d88afea773dad6c9314551bde501b807fcbdf519e81a4ab57ad11e9eb2ecd6c25d521ebc029191612cf1115236fc4ec481cb499493bdf49d430c5df (admitted to mempool — not final)
+PENDING  206821461c499a926d94404433420bbe5ddbfb38dab5457d9ca276059368b6c5b4df61f490fe862b71392b685e70139e7aae66a418064140ccf5bde0f2ddd8aafaa73d2512e1d691edbbedc6580bdf41b8f8db3b614d42697ce9bc79db6b816b9ec4f35c5ebc6612d334397377667b87d7875508b71346c118c9995d3b2ecc7a (admitted to mempool — not final)
+PENDING  8c4dcf07839f4f35679a06174a8be3424ced7439e73b350c8df973811a9a30cfb0f12bd81246dd3e7481a7bc9e9784f0cdd832ef13ddf1e0667da5f81473ed75c15bc9f07c0a69c64c50837b9755d47a28f18422fd83cf5969700f177d2d126640b01efe2932514d355217e14dd91de9f48df82afee68a9ba87e1c94c88e3662 (admitted to mempool — not final)
+PENDING  87adcf4f896fa8b4539c66ca1baf38ef9df1069c7f666a6c24f5a3593ae077281417627dcf85d0bd9d66041e457ba622b72e522a22d85040a4c5afacd0e5392e1e806f9ff8dab39a460ec85552602665a1a3610694a67eda1ca4d465df100d626dc78bbfb718bb083b868a8f15ca0501e29c246195525a4051797ef3d3541fe7 (admitted to mempool — not final)
+PENDING  b8b8fbcee19c88e02de611e101ca88c2703b3b76a565260a97f193bf0e39505ba43b4b85433abbe4e0c8c156776193c053691e88f1f49590229fa822e10a3c7fc2eab1d8170d64f46812d4934628635e50a2a214445188e9cfa1471da497563a84dc4e1c5125b024c2ce8702d788a8988e926876d4063c5dda11805b58007e1b (admitted to mempool — not final)
+PENDING  b7eb13fac4a2bad9c4f608d26cacd2e9084f3e152434cc4359623b754b95771c8f0e2c0bc1bdac1856df0aa570c4826522a69fa9974c87bb0a1ace4368c5b52d27cfebece6215131e0176ccdcbded313aa10ce6a1449094d703f0c57db8aad7f4ea61644ac22292fc0dbcc69136432bd2548072e20c0bd80e0323f9aed7dbec1 (admitted to mempool — not final)
+PENDING  9290051dae433a7b58be802ce41fd2c586851031b5fbfd093eb2efb5b1efea0b495f0c974bf7e8a3bb85cf98e9fe24e3a4e8904d223d6ccf346ff897f80f2d7a499a48459359f8b94c158d05451517d0adb98eb46bdec83d7d2b10dac907b821a65952831be6035d845dc00c62883a13c9efd6830f7046dd1a448ea143168634 (admitted to mempool — not final)
+PENDING  8de850e24ea06d0aa79aa513bffce738a13728e3e579c7ecbeae9cab1a4519248e52f67ee9dec6281c0761cbcd3e9a43145fef522d06125fa61d83dec5f90bb215bdd6cc9b994a69e67cad43d80fe3fe175089c6d1740bea26972be303dce5fdb1caa37b8f45a42a16631fae45438265e0d28be1b29581c9735b0d97001636b2 (admitted to mempool — not final)
+PENDING  41088b249f89e84cb73bbcf7cb183a20fc65ee97a86644c64b0f9b3407b9be26eb03580fca2735cddc75e4c8fa89f9861bbefc156d05b056d90d8be8440b3c02b2e8baff0ebdd5cf66d324ab6a40c126ba6e6214a896be1e5b34fefb2ea6be29845f905cff9b17e948eeec95d708304980d67b289fd99a897eb846bf2ca689c3 (admitted to mempool — not final)
+PENDING  3266a6765dcb82988db0af2a4e38901983ef11e7b94d263433e1e057108c43e6bbf43307b1e6b2abf0665f525ff7840e4cbbcb585754e807ca08f5e3497299bab768f72040eb5263869afac5ecc0c67611b2868145c7f8c1ae6f8ee54efac88a16cfb11820286e5bfc0de710f53eec3447ba5629e0a3b53161f33e85b1b7ad00 (admitted to mempool — not final)
+PENDING  28b75accdf82b1f2c5c151c4d4a60dea5c1476e5d2ba3d3a72983850322bf1f501e311cb192f0af68bb0076bcce13136bfa37593fac0c466491db553eb3c4549c234de6a07309d6feb2d36014241e26d5356ea20812b55378b556ad98afc5b0dcbaec3f9136246a3a5be76af8bda5599f2118fcae7280152ad9fe4412cb9499d (admitted to mempool — not final)
+PENDING  71b6d0cf95d5ba92ad0a5c821b899c6ee81f2db848412ff70d180d8c48474809e51595f7c6147e9a8a283eea1b334a96bf17f87768eaf53c6602b5883bbf80a8a39e2367fb02f5c044b673ab1f16d166dd8103fa03ccf5c7c49f2c4914db85bae55eeff883fbce4d4dd513c36a6782253519f21feff399e29f6f23ff8d53ad92 (admitted to mempool — not final)
+
+[13:11:06] waiting for epoch boundary 100
+
+[13:11:20] active set now: 32 stake
+
+[13:11:20] creating 3000 funded ML-DSA-44 sender accounts (secrets stay in /Users/martin/.pureqoin-data/devnet-bench-32)
+2.9G	/Users/martin/.pureqoin-data/devnet-bench-32/golden
+
+[13:17:49] -- v32-rtt0-loss0 rate 100 TPS for 600 s (fresh copy of the setup chain)
+   finalized TPS 99.77  p95 1955 ms  admitted 59999/60000  stable=True  data 352.1 MB/node
+
+[13:28:05] -- v32-rtt0-loss0 rate 500 TPS for 600 s (fresh copy of the setup chain)

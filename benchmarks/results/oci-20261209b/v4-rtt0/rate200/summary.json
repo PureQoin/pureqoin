@@ -1,0 +1,95 @@
+{
+ "kind": "L1 finalized payments; 4 servers; load generator on every server (rate/4 each, local node)",
+ "rate_offered_tps": 200,
+ "duration_s": 300,
+ "clients": 4,
+ "counts": {
+  "offered": 60000,
+  "admitted_202": 59914,
+  "finalized": 59914,
+  "finalized_within_5s": 45621
+ },
+ "tps": {
+  "finalized_in_window": 191.94
+ },
+ "latency_ms_offer_to_final": {
+  "p50": 3367,
+  "p95": 7992,
+  "p99": 12306,
+  "samples": 59914
+ },
+ "client_lag_ms_offer_to_submit": {
+  "p50": 255,
+  "p95": 2318
+ },
+ "chain_ms_submit_to_final": {
+  "p50": 3127,
+  "p95": 7175,
+  "p99": 10735
+ },
+ "blocks_seen_by_client0": {
+  "count": 118,
+  "interval_ms_p50": 2201.0,
+  "interval_ms_p95": 4895.0,
+  "max_txs": 1486,
+  "mean_block_bytes": 2598670.254237288
+ },
+ "stable": false,
+ "node_restarts_during_run": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "node_load": [
+  {
+   "samples": 70,
+   "max_rss_mb": 306,
+   "max_events_queued": 810,
+   "max_out_queued_mb": 18.2,
+   "max_in_flight_mb": 19.7,
+   "out_dropped_frames": 0
+  },
+  {
+   "samples": 75,
+   "max_rss_mb": 280,
+   "max_events_queued": 587,
+   "max_out_queued_mb": 39.9,
+   "max_in_flight_mb": 15.9,
+   "out_dropped_frames": 0
+  },
+  {
+   "samples": 75,
+   "max_rss_mb": 325,
+   "max_events_queued": 1256,
+   "max_out_queued_mb": 22.3,
+   "max_in_flight_mb": 25.4,
+   "out_dropped_frames": 0
+  },
+  {
+   "samples": 75,
+   "max_rss_mb": 396,
+   "max_events_queued": 968,
+   "max_out_queued_mb": 15.6,
+   "max_in_flight_mb": 21.9,
+   "out_dropped_frames": 0
+  }
+ ],
+ "hardware": {
+  "servers": 4,
+  "per_server": "Oracle VM.Standard.A1.Flex 1 OCPU / 6 GB, Ubuntu 24.04 aarch64",
+  "note": "four separate virtual machines in one region; one validator and one quarter of the load generator per server",
+  "server_cpu_busy_pct_during_run": [
+   77.6,
+   78.9,
+   84.1,
+   90.9
+  ],
+  "server_chain_kb_after_run": [
+   256564,
+   256560,
+   256564,
+   256552
+  ]
+ }
+}

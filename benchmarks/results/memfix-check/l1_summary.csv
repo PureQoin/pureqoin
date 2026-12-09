@@ -1,0 +1,2 @@
+validators,rtt_ms,loss_pct,rate,offered,admitted,finalized,rejected,fin_tps,p50_ms,p95_ms,p99_ms,block_ms_p50,max_txs_block,backlog_slope,net_mb,storage_mb,cpu_pct_mean,stable
+32,0,0.0,500.0,60000,49144,1660,{'0': 185; '429': 10671},13.08,3965.0,5692.0,5824.0,2332.0,696,117.55745134180833,6293.9,437.4,305.0,False

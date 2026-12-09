@@ -1,0 +1,95 @@
+{
+ "kind": "L1 finalized payments; 4 servers; load generator on every server (rate/4 each, local node)",
+ "rate_offered_tps": 150,
+ "duration_s": 300,
+ "clients": 4,
+ "counts": {
+  "offered": 44400,
+  "admitted_202": 44400,
+  "finalized": 44400,
+  "finalized_within_5s": 44089
+ },
+ "tps": {
+  "finalized_in_window": 147.04
+ },
+ "latency_ms_offer_to_final": {
+  "p50": 2011,
+  "p95": 3554,
+  "p99": 4800,
+  "samples": 44400
+ },
+ "client_lag_ms_offer_to_submit": {
+  "p50": 41,
+  "p95": 547
+ },
+ "chain_ms_submit_to_final": {
+  "p50": 1805,
+  "p95": 3297,
+  "p99": 4267
+ },
+ "blocks_seen_by_client0": {
+  "count": 175,
+  "interval_ms_p50": 1600.0,
+  "interval_ms_p95": 2418.0,
+  "max_txs": 491,
+  "mean_block_bytes": 1311426.3657142858
+ },
+ "stable": true,
+ "node_restarts_during_run": [
+  0,
+  0,
+  0,
+  0
+ ],
+ "node_load": [
+  {
+   "samples": 65,
+   "max_rss_mb": 153,
+   "max_events_queued": 720,
+   "max_out_queued_mb": 0.3,
+   "max_in_flight_mb": 10.7,
+   "out_dropped_frames": 0
+  },
+  {
+   "samples": 66,
+   "max_rss_mb": 146,
+   "max_events_queued": 202,
+   "max_out_queued_mb": 0.2,
+   "max_in_flight_mb": 2.6,
+   "out_dropped_frames": 0
+  },
+  {
+   "samples": 66,
+   "max_rss_mb": 145,
+   "max_events_queued": 266,
+   "max_out_queued_mb": 15.8,
+   "max_in_flight_mb": 3.8,
+   "out_dropped_frames": 0
+  },
+  {
+   "samples": 67,
+   "max_rss_mb": 152,
+   "max_events_queued": 429,
+   "max_out_queued_mb": 4.6,
+   "max_in_flight_mb": 13.5,
+   "out_dropped_frames": 0
+  }
+ ],
+ "hardware": {
+  "servers": 4,
+  "per_server": "Oracle VM.Standard.A1.Flex 1 OCPU / 6 GB, Ubuntu 24.04 aarch64",
+  "note": "four separate virtual machines in one region; one validator and one quarter of the load generator per server",
+  "server_cpu_busy_pct_during_run": [
+   68.2,
+   69.6,
+   72.0,
+   78.7
+  ],
+  "server_chain_kb_after_run": [
+   203240,
+   203232,
+   203236,
+   203240
+  ]
+ }
+}

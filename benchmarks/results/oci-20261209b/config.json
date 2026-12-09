@@ -1,0 +1,4 @@
+{"run_id":"oci-20261209b","protocol":"TVK/2","validators":4,"servers":"Oracle Cloud Always Free VM.Standard.A1.Flex, 1 OCPU (Ampere Altra), 6 GB, Ubuntu 24.04, Docker image (Debian 13, OpenSSL 3.5), one validator per server, region ap-melbourne-1",
+ "client":"pqn-bench on every server, offering rate/4 to its local node from its own quarter of the senders (signing included); latency = local node commit time - scheduled offer time on the same machine",
+ "wan_emulation":"kernel tc netem on each server: delay rtt/2 on egress of TCP port 26600 traffic only (validator links); base latency between the servers is the real intra-region network",
+ "rtts_ms":"0 20 80 150","rates_tps":"100 150 200 300 500","duration_s":300,"senders":3000,"heartbeat_ms":1000,"mode":"bootstrap (genesis validators, equal weights)"}

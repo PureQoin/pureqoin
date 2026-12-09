@@ -1,0 +1,71 @@
+{
+  "backlog": {
+    "final_mempool": [
+      33
+    ],
+    "mempool_slope_last5min_tx_per_s": 0.15903770743613396
+  },
+  "blocks": {
+    "count": 175,
+    "interval_ms_p50": 1601.0,
+    "interval_ms_p95": 2401.0,
+    "max_txs": 491,
+    "mean_block_bytes": 1311426.3657142858
+  },
+  "counts": {
+    "admitted_202": 11100,
+    "finalized": 11100,
+    "finalized_within_5s": 11014,
+    "not_sent_generator_behind": 0,
+    "offered": 11100,
+    "rejected_by_code": {}
+  },
+  "drain_s": 60,
+  "duration_s": 300,
+  "hardware": {
+    "cpu": "",
+    "energy": "UNMEASURED: no wall meter; see benchmarks/ENERGY.md model",
+    "mem_bytes": "MemTotal:        6043032 kB",
+    "ncpu": "1",
+    "node_count_physical": 1,
+    "note": "all validator processes on ONE physical machine (virtual nodes, not independent operators)",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "os": "Linux 7.0.0-1013-oracle aarch64",
+    "rustc": ""
+  },
+  "kind": "L1 finalized payments",
+  "label": "oci-v4-rtt0-rate150-client2",
+  "latency_ms_offer_to_final": {
+    "p50": 2004.0,
+    "p95": 3531.0,
+    "p99": 4837.0,
+    "samples": 11100
+  },
+  "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite ML-DSA-44 sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC; a payment still queued 2 s after the offered window is not sent (code 998, not_sent_generator_behind)",
+  "network_bytes_all_nodes": {
+    "in": 4045682015,
+    "out": 4008860334
+  },
+  "rate_offered_tps": 37.0,
+  "resources": {
+    "cpu_pct_sum_max": 0.0,
+    "cpu_pct_sum_mean": 0.0,
+    "rss_bytes_sum_max": null
+  },
+  "seed": 152,
+  "senders": 750,
+  "stable_load_criterion": {
+    "backlog_non_increasing": false,
+    "ge_99pct_finalized": true,
+    "p95_lt_5s": true,
+    "pass": false
+  },
+  "storage_growth_bytes": 0,
+  "submit_nodes": 1,
+  "threads": 4,
+  "tps": {
+    "admitted": 37.00283688416112,
+    "finalized_in_window": 147.0446067531844,
+    "offered": 37.00283688416112
+  }
+}
