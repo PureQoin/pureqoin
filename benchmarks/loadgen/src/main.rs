@@ -330,6 +330,9 @@ fn ps(pids: &[PathBuf]) -> (f64, u64) {
 // ------------------------------------------------------------------- L1 ---
 
 #[allow(clippy::too_many_arguments)]
+/// How long after the offered window a queued payment may still be sent.
+const WINDOW_GRACE_MS: u64 = 2_000;
+
 fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: PathBuf, seed: u64, threads: usize, pids: Vec<PathBuf>, datas: Vec<PathBuf>, label: String, drain: u64) {
     std::fs::create_dir_all(&out).unwrap();
     let http = Http::new();
@@ -364,8 +367,13 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
     let jrx = Arc::new(Mutex::new(jrx));
     let mut workers = Vec::new();
     let rr = Arc::new(AtomicU64::new(0));
+    // End of the offered window (wall-clock ms). A payment still queued when the
+    // window has closed is recorded as not sent (code 998) instead of being sent
+    // late: an open-loop generator must not keep loading the chain after its
+    // window, or an overloaded run stretches far past its duration.
+    let window_end = Arc::new(AtomicU64::new(u64::MAX));
     for _ in 0..threads {
-        let (jrx, ids, state, recs, nodes, chain, rr, cur_h) = (jrx.clone(), ids.clone(), state.clone(), recs.clone(), nodes.clone(), chain.clone(), rr.clone(), cur_h.clone());
+        let (jrx, ids, state, recs, nodes, chain, rr, cur_h, window_end) = (jrx.clone(), ids.clone(), state.clone(), recs.clone(), nodes.clone(), chain.clone(), rr.clone(), cur_h.clone(), window_end.clone());
         workers.push(std::thread::spawn(move || {
             let http = Http::new();
             let mut lcg = seed;
@@ -373,6 +381,10 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
                 let job = jrx.lock().unwrap().recv();
                 let Ok((i, offered)) = job else { break };
                 let s = i % ids.len();
+                if now_ms() > window_end.load(Ordering::Relaxed) {
+                    recs.lock().unwrap()[i] = Some(Rec { sender: s, offered, submitted: 0, code: 998, txid: String::new() });
+                    continue;
+                }
                 lcg = lcg.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407 + i as u64);
                 let mut to = (lcg >> 33) as usize % ids.len();
                 if to == s {
@@ -444,6 +456,7 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
     // Offered-load schedule.
     let start = Instant::now();
     let start_ms = now_ms();
+    window_end.store(start_ms + duration * 1000 + WINDOW_GRACE_MS, Ordering::Relaxed);
     for i in 0..total {
         let at = Duration::from_secs_f64(i as f64 / rate);
         let el = start.elapsed();
@@ -553,7 +566,7 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
     let summary = json!({
         "label": label, "kind": "L1 finalized payments", "seed": seed, "rate_offered_tps": rate, "duration_s": duration,
         "senders": k, "submit_nodes": nodes.len(), "threads": threads, "drain_s": drain,
-        "counts": {"offered": offered_n, "admitted_202": admitted, "rejected_by_code": rejected, "finalized": fin, "finalized_within_5s": within5},
+        "counts": {"offered": offered_n, "admitted_202": admitted, "rejected_by_code": rejected, "not_sent_generator_behind": rejected.get(&998).copied().unwrap_or(0), "finalized": fin, "finalized_within_5s": within5},
         "tps": {"offered": offered_n as f64 / win_s, "admitted": admitted as f64 / win_s, "finalized_in_window": fin_in_window as f64 / win_s},
         "latency_ms_offer_to_final": {"p50": p50, "p95": p95, "p99": p99, "samples": lat.len()},
         "blocks": {"count": bi.len(), "interval_ms_p50": percentile(&mut iv.clone(), 50.0), "interval_ms_p95": percentile(&mut iv, 95.0), "max_txs": bi.iter().map(|b| b.2).max(), "mean_block_bytes": if bi.is_empty() { 0.0 } else { bi.iter().map(|b| b.3 as f64).sum::<f64>() / bi.len() as f64 }},
@@ -567,7 +580,7 @@ fn l1(nodes: Vec<String>, accounts: PathBuf, rate: f64, duration: u64, out: Path
             "pass": slope <= 0.05 && frac_fin >= 0.99 && p95 < 5000.0
         },
         "hardware": hw(),
-        "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite ML-DSA-44 sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC"
+        "methodology": "offered schedule i/rate; latency = finalizing node commit wall-clock (block ts_ms) - scheduled offer time; payments of 1 atom between random sender pairs, single-suite ML-DSA-44 sender policies; submissions round-robin across nodes; finality = inclusion in a block with a verified QC; a payment still queued 2 s after the offered window is not sent (code 998, not_sent_generator_behind)"
     });
     std::fs::write(out.join("summary.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();
     println!("{}", serde_json::to_string(&summary).unwrap());
